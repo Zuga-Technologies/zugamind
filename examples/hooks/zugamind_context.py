@@ -47,7 +47,11 @@ Configuration (env):
                               one injection. Default 3 — this is meant to
                               be a nudge, not a dump.
 
-Cursor (what counts as "new since last time") is a byte offset into
+SessionStart uses no cursor: it shows findings from the last
+ZUGAMIND_HOOK_WINDOW_HOURS (default 12), because a new session never has a
+cursor and the catch-up below re-showed old findings to every new session.
+
+UserPromptSubmit cursor (what counts as "new since last time") is a byte offset into
 journal.jsonl, persisted PER SESSION to
 <data_dir>/engine/hook_cursors/<session_id>.json — one cursor file per
 open session, not one shared file. This matters: with a single shared
@@ -70,6 +74,7 @@ import json
 import os
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -80,6 +85,16 @@ _CURSOR_DIR = _DATA_DIR / "engine" / "hook_cursors"
 _MAX_ITEMS = int(os.environ.get("ZUGAMIND_HOOK_MAX_ITEMS", "3"))
 
 _INTERESTING_KINDS = {"harness_invocation", "alarm"}
+
+# SessionStart shows only findings from the last N hours, with no cursor.
+# A cursor is per session id and a new session never has one, so the old
+# session-start path always fell into the "first-ever prompt" catch-up and
+# showed the newest 3 findings in the WHOLE journal under a "since you last
+# checked" heading -- every new session re-showed what the last one already
+# saw (2026-12-14, BugaPC: day-old "nothing changed" wakes, 284 cursor files
+# each read once). A time window is true for every session, needs no state,
+# and cannot race between tabs opened at once.
+_WINDOW_HOURS = float(os.environ.get("ZUGAMIND_HOOK_WINDOW_HOURS", "12"))
 
 
 def _read_stdin_json() -> dict[str, Any]:
@@ -183,6 +198,30 @@ def _new_findings(cursor_file: Path) -> tuple[list[dict], int]:
     return _scan_from(offset)
 
 
+def _parse_ts(value: Any) -> datetime | None:
+    try:
+        dt = datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _recent_findings(hours: float, now: datetime | None = None) -> list[dict]:
+    """Findings whose ts falls in the last `hours`, oldest first. A record with
+    no readable ts is skipped: it cannot honestly be shown as recent."""
+    if not _JOURNAL.exists():
+        return []
+    now = now or datetime.now(timezone.utc)
+    cutoff = now.timestamp() - hours * 3600
+    findings, _ = _scan_from(0)
+    recent = []
+    for ev in findings:
+        dt = _parse_ts(ev.get("ts"))
+        if dt is not None and dt.timestamp() >= cutoff:
+            recent.append(ev)
+    return recent
+
+
 def _failure_reason(ev: dict) -> str:
     """One-line why for a failed harness_invocation, built from whichever
     fields the runner recorded. Nothing here is load-bearing for control flow —
@@ -199,9 +238,11 @@ def _failure_reason(ev: dict) -> str:
     return f"{prefix} — {detail[:200]}" if detail else prefix
 
 
-def _format_findings(findings: list[dict]) -> str:
+def _format_findings(findings: list[dict], more_label: str = "since last check") -> str:
+    # Show the NEWEST _MAX_ITEMS (findings arrive oldest first); the count line
+    # covers the older ones. Taking the head showed the oldest of a backlog.
     lines = []
-    for ev in findings[:_MAX_ITEMS]:
+    for ev in findings[-_MAX_ITEMS:]:
         kind = ev.get("kind")
         ts = ev.get("ts", "")
         if kind == "alarm":
@@ -220,7 +261,7 @@ def _format_findings(findings: list[dict]) -> str:
             else:
                 lines.append(f"- [{ts}] wake FAILED ({harness}): {_failure_reason(ev)}")
     if len(findings) > _MAX_ITEMS:
-        lines.append(f"- (+{len(findings) - _MAX_ITEMS} more since last check)")
+        lines.append(f"- (+{len(findings) - _MAX_ITEMS} older {more_label})")
     return "\n".join(lines)
 
 
@@ -237,18 +278,26 @@ def main(argv: list[str] | None = None) -> int:
     ):
         return 0
 
-    session_id = str(payload.get("session_id") or "")
-    cursor_file = _cursor_file(session_id)
+    if mode == "session-start":
+        _prune_cursors()  # this path writes none; still clear the old ones out
+        findings = _recent_findings(_WINDOW_HOURS)
+        if not findings:
+            return 0
+        window = f"in the last {_WINDOW_HOURS:g} hours"
+        body = _format_findings(findings, more_label=window)
+        heading = f"ZugaMind: {len(findings)} alarm(s) or wake result(s) {window}, newest last"
+    else:
+        session_id = str(payload.get("session_id") or "")
+        cursor_file = _cursor_file(session_id)
+        findings, new_offset = _new_findings(cursor_file)
+        _save_cursor(cursor_file, new_offset)
+        if not findings:
+            return 0
+        body = _format_findings(findings)
+        heading = f"ZugaMind found {len(findings)} thing(s) since you last checked"
 
-    findings, new_offset = _new_findings(cursor_file)
-    _save_cursor(cursor_file, new_offset)
-    if not findings:
-        return 0
-
-    body = _format_findings(findings)
     context = (
-        f"ZugaMind found {len(findings)} thing(s) since you last checked "
-        f"(background, unprompted):\n{body}\n"
+        f"{heading} (background, unprompted):\n{body}\n"
         f"Use this if relevant to what we're working on — no need to "
         f"mention it if it isn't."
     )
