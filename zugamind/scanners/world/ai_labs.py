@@ -909,6 +909,32 @@ _PROMO_KEYWORD_RE = re.compile(
     re.IGNORECASE,
 )
 
+# A seasonal consumer campaign, a sibling of the promo tier above: the lab
+# selling a holiday feature in its OWN consumer app rather than a case study
+# selling the product to a buyer. Dec 14 2026 17:34Z, briefing
+# zugamind_briefing_7snhst3k: [openai] "OpenAI and NORAD bring more holiday
+# magic to "NORAD Tracks Santa"" (summary: "elf outfits, coloring pages,
+# holiday stories in ChatGPT") scored DEFAULT 0.75 and bought a session --
+# nothing shipped for builders, no model, no API, no price. hm-#1247.
+#
+# Checked FIRST like every other NON-WORK tier, for the same reason point 2
+# of the module docstring gives for the promo tiers: a seasonal post can
+# still mention a product by name ("in ChatGPT"), and that must not buy it
+# HIGH.
+#
+# Vocabulary is specific consumer-holiday nouns, never the bare word
+# "holiday": a real launch routinely carries that word on its own ("GPT-X
+# available today ... holiday pricing" -- see the guard test), and a bare
+# match would silence it. Every phrase here is one a seasonal CAMPAIGN uses
+# and a ship announcement does not.
+_CONSUMER_SEASONAL_RE = re.compile(
+    r"\bsanta\b|\belf\s+outfits?\b|\belves\b|\bcoloring\s+pages?\b"
+    r"|\bholiday\s+magic\b|\bholiday\s+stories\b|\bgift\s+guides?\b"
+    r"|\bstocking\s+stuffers?\b|\badvent\s+calendars?\b|\bugly\s+sweaters?\b"
+    r"|\bsecret\s+santa\b|\btracks\s+santa\b",
+    re.IGNORECASE,
+)
+
 # NON-WORK, tier three: AI applied to a different scientific field. Real lab
 # research, but nothing here bears on building with the models -- see points
 # 5 and 7 in the module docstring for the evidence (WeatherNext x3, Skala/DFT,
@@ -1110,6 +1136,7 @@ def _is_non_work(text: str, title: str = "") -> bool:
         or _PROMO_OUTCOME_RE.search(text)
         or _PROMO_CASE_STUDY_RE.search(text)
         or _PROMO_KEYWORD_RE.search(text)
+        or _CONSUMER_SEASONAL_RE.search(text)
         or _SCI_DOMAIN_RE.search(text)
     )
 
