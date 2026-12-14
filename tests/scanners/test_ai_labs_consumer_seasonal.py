@@ -22,3 +22,15 @@ def test_real_launch_mentioning_holiday_pricing_stays_high():
 
 def test_bare_holiday_word_alone_does_not_match():
     assert not a._CONSUMER_SEASONAL_RE.search("holiday pricing for the API")
+
+
+def test_real_launch_with_santa_clara_dateline_stays_high():
+    title = "Introducing Acme API: available today"
+    summary = "SANTA CLARA, Calif. -- new model, new pricing, general availability today."
+    assert a._relevance_for(title, summary, lab="openai", link="") == a._RELEVANCE_HIGH
+
+
+def test_bare_santa_place_name_does_not_match():
+    assert not a._CONSUMER_SEASONAL_RE.search("Santa Clara")
+    assert not a._CONSUMER_SEASONAL_RE.search("Santa Monica")
+    assert not a._CONSUMER_SEASONAL_RE.search("Santa Cruz")

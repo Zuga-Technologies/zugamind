@@ -926,9 +926,12 @@ _PROMO_KEYWORD_RE = re.compile(
 # "holiday": a real launch routinely carries that word on its own ("GPT-X
 # available today ... holiday pricing" -- see the guard test), and a bare
 # match would silence it. Every phrase here is one a seasonal CAMPAIGN uses
-# and a ship announcement does not.
+# and a ship announcement does not. No bare "santa" either: that matches
+# place names like "Santa Clara", "Santa Monica" and "Santa Cruz", which a
+# real launch dateline or venue can carry ("SANTA CLARA, Calif.") -- the
+# NORAD case is already covered by "secret santa" and "tracks santa".
 _CONSUMER_SEASONAL_RE = re.compile(
-    r"\bsanta\b|\belf\s+outfits?\b|\belves\b|\bcoloring\s+pages?\b"
+    r"\belf\s+outfits?\b|\belves\b|\bcoloring\s+pages?\b"
     r"|\bholiday\s+magic\b|\bholiday\s+stories\b|\bgift\s+guides?\b"
     r"|\bstocking\s+stuffers?\b|\badvent\s+calendars?\b|\bugly\s+sweaters?\b"
     r"|\bsecret\s+santa\b|\btracks\s+santa\b",
