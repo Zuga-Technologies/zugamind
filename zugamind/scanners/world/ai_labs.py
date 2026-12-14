@@ -524,6 +524,12 @@ _OFF_DOMAIN_CATEGORIES = frozenset({
 # 405-link seen history -- so this is future-proofing that costs nothing, not a
 # claim that the other feeds have a podcast problem.
 _PODCAST_PATH_RE = re.compile(r"/podcasts?(?:/|$)", re.I)
+# Same kind as the podcast segment: the publisher filed the post as a customer
+# story (an ad with a named buyer). Dec 14 2026 "At CodeRabbit, a designer turns
+# ideas into software with Codex" (openai.com/business/customer-stories/...)
+# dodged both promo grammars on its "At X," head and woke a paid session at
+# the 0.75 DEFAULT.
+_CUSTOMER_STORY_PATH_RE = re.compile(r"/customer-stor(?:y|ies)(?:/|$)", re.I)
 # Honors ZUGAMIND_DATA_DIR without importing foundation — scanners stay standalone.
 _DATA_DIR = Path(os.environ.get("ZUGAMIND_DATA_DIR") or Path(__file__).resolve().parent.parent.parent / "data")
 _CACHE_DIR = _DATA_DIR / "scanner_cache"
@@ -1151,7 +1157,7 @@ def _relevance_for(title: str, summary: str = "", lab: str = "",
     # are the same kind: the publisher's own filing, not our vocabulary.
     if lab in _TAXONOMY_LABS and _category_is_off_domain(summary):
         return _RELEVANCE_NON_WORK
-    if _link_is_podcast(link):
+    if _link_is_podcast(link) or _link_is_customer_story(link):
         return _RELEVANCE_NON_WORK
     return _RELEVANCE_DEFAULT
 
@@ -1169,6 +1175,12 @@ def _link_is_podcast(link: str) -> bool:
     comment above _PODCAST_PATH_RE for why the segment boundary matters."""
     path = (link or "").split("#", 1)[0].split("?", 1)[0]
     return bool(_PODCAST_PATH_RE.search(path))
+
+
+def _link_is_customer_story(link: str) -> bool:
+    """True when the item's URL files it under a customer-stories path segment."""
+    path = (link or "").split("#", 1)[0].split("?", 1)[0]
+    return bool(_CUSTOMER_STORY_PATH_RE.search(path))
 
 
 def _urgency_for(published: float | None, now: float) -> float:
