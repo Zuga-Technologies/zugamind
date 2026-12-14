@@ -400,6 +400,26 @@ eight separate times over twelve days and bought a harness wake:
    Dell partner to bring Codex to ..." is the closest call; it is the same
    trade "partners with" has made since 2026-08-29.
 
+15. A CONSUMER CHATGPT FEATURE IS NOT BUILDER NEWS EITHER, AND OPENAI HEADLINES
+   IT IN A SHAPE OF ITS OWN. Dec 14 2026 14:46 ET, briefing
+   zugamind_briefing_4c_tssnb: [openai] "Meet Skydive" -- RSS summary "Skydive
+   lets ChatGPT see and operate your Mac in real time. Give it typed or voice
+   instructions and guide it while it works." -- scored DEFAULT 0.75, bought a
+   paid session, and named no API, SDK, developer or model term anywhere the
+   scanner reads (point 1247's seasonal-campaign fix does not cover it: no
+   holiday vocabulary, no case-study buyer). Split into hm-#1254.
+
+   OpenAI titles its own consumer app features two ways neither prior tier
+   catches: "Meet <Name>" and "Introducing <Name> in ChatGPT". Matched on the
+   title alone and demoted only when the SUMMARY also carries no builder term
+   -- both shapes are also how a real launch could in principle be headlined
+   ("Meet GPT-6" reads identically to "Meet Skydive" until the summary is
+   read), so the guard case this tier must not silence is "Introducing GPT-X
+   in ChatGPT, now available in the API", which stays HIGH because its
+   summary names the API. Scoped to lab=openai: it is the one curated feed
+   that ships a consumer app's feature log under these headlines, where the
+   others ship research and platform news.
+
 Stdlib only. Failure-silent per scanner contract. Cached 30min on disk.
 """
 from __future__ import annotations
@@ -1121,6 +1141,46 @@ _LAB_PARTNER_VERB_RE = re.compile(
     rf"^{_PROMO_BUYER}(?:\s+(?:and|&)\s+{_PROMO_BUYER})?\s+partners?\s+to\s+[a-z]"
 )
 
+# NON-WORK, openai only: a consumer ChatGPT feature, headlined the way OpenAI's
+# own feed titles those and nothing else -- "Meet <Name>" or "Introducing
+# <Name> in ChatGPT". Dec 14 2026 14:46 ET, briefing zugamind_briefing_4c_tssnb:
+# [openai] "Meet Skydive" -- RSS summary "Skydive lets ChatGPT see and operate
+# your Mac in real time. Give it typed or voice instructions and guide it
+# while it works." -- scored DEFAULT 0.75 and bought a session (hm-#1254,
+# split from #1247, whose seasonal-campaign fix does not cover this: no
+# holiday vocabulary, no case-study buyer, nothing the existing tiers read).
+# A consumer app feature changes nothing a builder can build or what it
+# costs, same reasoning as every other NON-WORK tier.
+#
+# Gated on the SUMMARY carrying no builder term, not matched bare, because
+# both headline shapes are also how a real API/model launch could in
+# principle be titled -- "Meet GPT-6" reads identically to "Meet Skydive"
+# until the summary is read. hm-#1254's own guard case is a real launch:
+# "Introducing GPT-X in ChatGPT, now available in the API" must stay HIGH,
+# and it does because its summary carries "API".
+#
+# Scoped to lab=openai, not every feed, because this is the one feed that
+# ships consumer ChatGPT surface features under these two headline shapes;
+# the other curated labs (anthropic, deepmind, google_res, msft_research)
+# publish research and platform news, not a consumer app's feature log.
+_CONSUMER_FEATURE_TITLE_RE = re.compile(
+    r"^Meet\s+[A-Z]|^Introducing\s+[A-Z]\S*\s+in\s+ChatGPT\b"
+)
+_BUILDER_TERM_RE = re.compile(
+    r"\bapis?\b|\bsdks?\b|\bdevelopers?\b|\bmodels?\b", re.IGNORECASE,
+)
+
+
+def _is_consumer_feature_announcement(title: str, summary: str, lab: str) -> bool:
+    """True for an openai "Meet <Name>" / "Introducing <Name> in ChatGPT"
+    title whose summary names no API/SDK/developer/model term -- see the
+    comment above _CONSUMER_FEATURE_TITLE_RE."""
+    return (
+        lab == "openai"
+        and bool(_CONSUMER_FEATURE_TITLE_RE.search(title or ""))
+        and not _BUILDER_TERM_RE.search(summary or "")
+    )
+
 
 def _is_non_work(text: str, title: str = "") -> bool:
     """The lab talking about itself, selling itself, or doing science that
@@ -1177,6 +1237,8 @@ def _relevance_for(title: str, summary: str = "", lab: str = "",
     # 2026-08-29 is not the precedence but WHERE "powered by" is looked for --
     # see _PROMO_POWERED_BY_RE.
     if _is_non_work(f"{title or ''} {summary or ''}"):
+        return _RELEVANCE_NON_WORK
+    if _is_consumer_feature_announcement(title, summary, lab):
         return _RELEVANCE_NON_WORK
     if _HIGH_RELEVANCE_RE.search(title or ''):
         return _RELEVANCE_HIGH
