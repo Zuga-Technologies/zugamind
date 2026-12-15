@@ -1240,6 +1240,11 @@ def _relevance_for(title: str, summary: str = "", lab: str = "",
         return _RELEVANCE_NON_WORK
     if _is_consumer_feature_announcement(title, summary, lab):
         return _RELEVANCE_NON_WORK
+    # A customer story is a case study, never a launch (launches are filed
+    # under /index/), so its URL outranks HIGH: a title naming "the Decisions
+    # API" woke a paid session on 2026-12-15 (hm-#1247).
+    if _link_is_customer_story(link):
+        return _RELEVANCE_NON_WORK
     if _HIGH_RELEVANCE_RE.search(title or ''):
         return _RELEVANCE_HIGH
     if lab in _FIREHOSE_LABS:
@@ -1249,7 +1254,7 @@ def _relevance_for(title: str, summary: str = "", lab: str = "",
     # are the same kind: the publisher's own filing, not our vocabulary.
     if lab in _TAXONOMY_LABS and _category_is_off_domain(summary):
         return _RELEVANCE_NON_WORK
-    if _link_is_podcast(link) or _link_is_customer_story(link):
+    if _link_is_podcast(link):
         return _RELEVANCE_NON_WORK
     return _RELEVANCE_DEFAULT
 
