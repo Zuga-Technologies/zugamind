@@ -19,3 +19,13 @@ def test_segment_boundary_and_query_ignored():
     assert not a._link_is_customer_story("https://x.com/customer-storytelling-tips")
     assert not a._link_is_customer_story("https://x.com/index/post?from=/customer-stories/")
     assert a._link_is_customer_story("https://x.com/customer-story/acme")
+
+
+def test_customer_story_outranks_high_title():
+    # 2026-12-15 wake: "API" in the title scored HIGH before the link was read.
+    title = "Ollive AI keeps agents in check with the Decisions API and Codex"
+    summary = ("Ollive AI is building an insurance layer for AI liability using the "
+               "Decisions API to flag potential violations and Codex to test fixes.")
+    link = "https://openai.com/business/customer-stories/ollive-ai-decisions-api"
+    assert a._relevance_for(title, summary, lab="openai", link=link) == a._RELEVANCE_NON_WORK
+    assert a._relevance_for(title, summary, lab="openai", link="") == a._RELEVANCE_HIGH
