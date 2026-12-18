@@ -1,0 +1,25 @@
+window_utc            2026-08-29 00:28 -> 2026-12-18 18:16
+calendar_days         111.7
+days_running          112   (days with at least one cycle)
+cycles                17710
+wakes_fired           361   (ok=340, failed=21)
+wake_candidates_held  17269   (cycle winner below the salience floor)
+rate_limited          19
+harness_skipped       51
+wakes_per_day_mean    3.04
+wakes_per_day_median  2.5
+wakes_per_day_max     10
+days_with_zero_wakes  39
+cron_30min_wakes       5376   (48/day x 112 days)
+ratio_vs_cron         0.063   (ZugaMind wakes / cron wakes; 1 in 16)
+
+coverage              250 wake session logs vs 257 ok wakes in the journal over the same dates
+
+cost_basis            API-equivalent at list price (metered money paid: $0, flat subscription)
+wake_sessions_priced  250   (2026-09-27 -> 2026-12-18; unpriced msgs=0)
+cost_per_wake_mean    $1.04
+cost_per_wake_median  $0.85
+cost_per_wake_p10     $0.44   (cheapest tenth: closest to a cron check that finds nothing)
+zugamind_total_equiv  $355   (340 wakes x mean)
+cron_total_at_mean    $5,608
+cron_total_at_p10     $2,365   (conservative: every cron check as cheap as our cheapest wakes)

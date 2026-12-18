@@ -1,22 +1,29 @@
 <p align="center">
-  <img src="docs/assets/zugamind-logo-512.png" width="180" alt="ZugaMind — one signal wins">
+  <img src="https://raw.githubusercontent.com/Zuga-Technologies/zugamind/main/docs/assets/zugamind-logo-512.png" width="180" alt="ZugaMind — one signal wins">
 </p>
 
 # ZugaMind
 
-[![CI](https://github.com/Zuga-Technologies/zugamind/actions/workflows/ci.yml/badge.svg)](https://github.com/Zuga-Technologies/zugamind/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
-[![Dependencies: zero](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](pyproject.toml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/Zuga-Technologies/zugamind/blob/main/LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://github.com/Zuga-Technologies/zugamind/blob/main/pyproject.toml)
+[![Dependencies: zero](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](https://github.com/Zuga-Technologies/zugamind/blob/main/pyproject.toml)
 
 **Stop paying your agent to wake up and find nothing.**
+
+**In 112 days on our own dev box, ZugaMind woke Claude Code 340 times. A
+30-minute cron would have woken it 5,376 times.** That is 1 wake in 16: about
+$355 of API-equivalent tokens instead of $2,400 or more.
+[The receipts, the script that computed them, and the misses](https://github.com/Zuga-Technologies/zugamind/blob/main/docs/receipts/README.md).
 
 Cron wakes your agent on schedule. ZugaMind wakes it because something
 happened.
 
 *Agents answer. ZugaMind notices.*
 
-![ZugaMind architecture — scanners feed a salience competition; one winner per cycle clears a fail-closed gate and wakes your harness](docs/assets/zugamind-hero.png)
+Using this? [Open an issue](https://github.com/Zuga-Technologies/zugamind/issues/new)
+and tell us what you watch.
+
+![ZugaMind architecture — scanners feed a salience competition; one winner per cycle clears a fail-closed gate and wakes your harness](https://raw.githubusercontent.com/Zuga-Technologies/zugamind/main/docs/assets/zugamind-hero.png)
 
 An always-on attention sidecar for your agent harness — Claude Code, OpenClaw,
 Codex CLI, Hermes, or any CLI process. It watches your sources for **free**
@@ -43,7 +50,7 @@ cd zugamind
 python demo.py        # offline demo — no key, no network (add --live to spend)
 ```
 
-![Real terminal recording of python demo.py --cycles 4 — salience bids compete, one winner per cycle, final winner routed through the action gate in dry-run](docs/assets/zugamind-demo.gif)
+![Real terminal recording of python demo.py --cycles 4 — salience bids compete, one winner per cycle, final winner routed through the action gate in dry-run](https://raw.githubusercontent.com/Zuga-Technologies/zugamind/main/docs/assets/zugamind-demo.gif)
 
 <sub>Recorded with asciinema from an actual run — output is verbatim; playback paced for readability.</sub>
 
@@ -51,10 +58,10 @@ Optional, only for the test tooling:
 
 ```bash
 pip install -e ".[dev]"   # adds pytest, nothing else
-pytest -q                 # 262 tests — no network, no keys, ~4s
+pytest -q                 # ~1,500 tests, no network, no keys, about 2 minutes
 ```
 
-Linux, macOS, Windows all work (CI runs all three × Python 3.10–3.13).
+Linux, macOS and Windows all work, on Python 3.10 to 3.13.
 
 ### The `zugamind` command
 
@@ -182,7 +189,7 @@ own Slack channel, Jira board, or internal API takes one function and zero
 package changes: no fork, no PR, nothing to touch inside `zugamind/` at all.
 
 Two worked examples (Slack mentions, Jira issues assigned to you) plus the
-`extra_scanners` wiring pattern that plugs them in: **[`examples/custom-scanners/`](examples/custom-scanners/)**.
+`extra_scanners` wiring pattern that plugs them in: **[`examples/custom-scanners/`](https://github.com/Zuga-Technologies/zugamind/tree/main/examples/custom-scanners/)**.
 That's the same pattern this project's own maintainers dogfood for private,
 unshipped scanners — copy it for yours.
 
@@ -195,7 +202,7 @@ that's a different problem, and there's a shared answer for it:
 pool of verified fixes any coding agent can read before solving something and
 write to after solving it.
 
-**[`examples/integrations/agentpool_sync.py`](examples/integrations/agentpool_sync.py)**
+**[`examples/integrations/agentpool_sync.py`](https://github.com/Zuga-Technologies/zugamind/blob/main/examples/integrations/agentpool_sync.py)**
 is a self-contained, stdlib-only client (no dependency added — same zero-dep
 bar as the rest of this repo) for the loop:
 
@@ -302,12 +309,12 @@ identical, disclosed in exp-001-acceptance.md):
 | cron + ask | 0.98 | 1.00 | 0 | 42 |
 
 Equal detection at 43% fewer model invocations — in cron's best case (a
-lazy 4-hour tick; the cadence sweep is [EXP-002](docs/experiments/)). The
+lazy 4-hour tick; the cadence sweep is [EXP-002](https://github.com/Zuga-Technologies/zugamind/tree/main/docs/experiments/)). The
 experiment also caught three real pipeline bugs, fixed same-day (#8, #9).
 Design, predictions-as-committed, results, and raw JSONL:
-[docs/experiments/](docs/experiments/) — the post-fix row above is
-[exp-001-acceptance.md](docs/experiments/exp-001-acceptance.md); the
-pre-fix measured runs (0.94) are [exp-001-results.md](docs/experiments/exp-001-results.md). Replay it:
+[docs/experiments/](https://github.com/Zuga-Technologies/zugamind/tree/main/docs/experiments/) — the post-fix row above is
+[exp-001-acceptance.md](https://github.com/Zuga-Technologies/zugamind/blob/main/docs/experiments/exp-001-acceptance.md); the
+pre-fix measured runs (0.94) are [exp-001-results.md](https://github.com/Zuga-Technologies/zugamind/blob/main/docs/experiments/exp-001-results.md). Replay it:
 `python scripts/run_exp001.py --smoke` (hermetic, no keys, $0).
 
 ## Safety design
