@@ -45,7 +45,7 @@ _EVENT_KINDS = (
     "harness_rate_limit_indeterminate", "alarm", "quiet_hours_deferred", "cycle_error",
     "floor_calibrated", "floor_basis_switched", "floor_drifted", "budget_persist_failed",
     "paused", "resumed", "daemon_started", "daemon_restarted", "shutdown", "last_wake_in_future",
-    "state_persist_failed", "work_claim", "handoff", "handoff_done",
+    "state_persist_failed", "work_claim", "handoff", "handoff_done", "person_notified",
 )
 
 _REL_RE = re.compile(r"^(\d+)([smhd])$")
@@ -822,6 +822,36 @@ def cmd_devbox(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
+# notify: phone/webhook alerts on wakes and alarms
+# ---------------------------------------------------------------------------
+
+def cmd_notify(args: argparse.Namespace) -> int:
+    from foundation import notify  # noqa: WPS433
+
+    s = notify.load_settings()
+    chans = [c for c in ("ntfy", "webhook") if s[c]]
+    for name in s.get("rejected") or []:
+        print(f"{name}: set but refused (https only; http is allowed for localhost)")
+    if not chans:
+        print("no notification channel set. Set ZUGAMIND_NTFY_TOPIC (phone push via ntfy) "
+              "or ZUGAMIND_NOTIFY_WEBHOOK, or write notify.json in the data dir.")
+        return 0 if not args.test else 1
+    print("channels: " + ", ".join(chans) + "; events: " + (", ".join(sorted(s["on"])) or "none"))
+    if not args.test:
+        return 0
+    res = notify.notify("alarm" if "alarm" in s["on"] else "wake", "ZugaMind test",
+                        "If you can read this, ZugaMind can reach you.")
+    if res.get("skipped"):
+        print(f"not sent: {res['skipped']}")
+        return 1
+    for c in res["sent"]:
+        print(f"  {c}: sent")
+    for c, why in res["failed"].items():
+        print(f"  {c}: FAILED ({why})")
+    return 0 if res["sent"] and not res["failed"] else 1
+
+
+# ---------------------------------------------------------------------------
 # registration
 # ---------------------------------------------------------------------------
 
@@ -901,6 +931,11 @@ def register(sub: "argparse._SubParsersAction") -> None:
     p.add_argument("--force", action="store_true", help="with --init, replace an existing config")
     p.set_defaults(func=cmd_devbox)
 
+    p = sub.add_parser("notify", help="phone (ntfy) or webhook alerts on wakes and alarms: "
+                                      "show what is set up, or --test it")
+    p.add_argument("--test", action="store_true", help="send one test notification")
+    p.set_defaults(func=cmd_notify)
+
     p = sub.add_parser("self-mod", help="rewrite one facet's runtime override (data/overrides/<facet>.md) "
                                         "under the 24h per-file cooldown; applies only if "
                                         "ZUGAMIND_SELF_MOD_ENABLED, else records the proposal")
@@ -919,4 +954,4 @@ def register(sub: "argparse._SubParsersAction") -> None:
 
 __all__ = ["register", "run_doctor", "explain_cycle", "summarize_event", "parse_when",
            "cmd_doctor", "cmd_logs", "cmd_budget", "cmd_explain", "cmd_verify", "cmd_report",
-           "cmd_self_mod", "cmd_init", "cmd_receipts", "cmd_devbox", "bundled_harnesses"]
+           "cmd_self_mod", "cmd_init", "cmd_receipts", "cmd_devbox", "cmd_notify", "bundled_harnesses"]

@@ -87,6 +87,11 @@ def _isolate_live_data_dir(tmp_path, monkeypatch):
     # import time.
     monkeypatch.setattr(_config, "ENGINE_DIR", engine_dir)
     monkeypatch.setattr(_config, "DATA_DIR", data_dir)
+    # foundation/notify.py: a phone push or webhook set in the developer's
+    # shell must never fire from a test run.
+    for _var in ("ZUGAMIND_NTFY_TOPIC", "ZUGAMIND_NTFY_SERVER", "ZUGAMIND_NOTIFY_WEBHOOK",
+                 "ZUGAMIND_NOTIFY_ON", "ZUGAMIND_DEVBOX_CONFIG"):
+        monkeypatch.delenv(_var, raising=False)
     monkeypatch.setattr(_config, "STATE_FILE", engine_dir / "state.json")
     monkeypatch.setattr(_config, "BUDGET_FILE", engine_dir / "budget.json")
     monkeypatch.setattr(_config, "EVENT_LOG", engine_dir / "events.jsonl")

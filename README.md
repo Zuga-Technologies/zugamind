@@ -114,6 +114,7 @@ zugamind receipts --outcomes --transcripts ~/.claude/projects/<project> --repo ~
                                 # + what each wake led to: landed on main, changed something, note, nothing
 zugamind devbox --init          # turn on the dev-box checks (disk, ports, dirty repos, heartbeats)
 zugamind devbox                 # what those checks see right now
+zugamind notify --test          # check your phone (ntfy) or webhook alert works
 ```
 
 Ctrl-C on `zugamind`/`zugamind watch` only stops *watching* — the daemon
@@ -227,6 +228,28 @@ The briefing gets paths, counts, sizes and ages only: never file names
 inside a repo, file contents, diffs or log lines, so nothing in your repo
 can put instructions in front of your agent. Windows, macOS and Linux;
 stdlib only. `zugamind devbox` prints what each check sees right now.
+
+## Get told on your phone — wake and alarm alerts (opt-in)
+
+Set one of these and ZugaMind pushes a short note when it wakes your agent
+(why it woke, and the first line of the agent's reply) or raises an alarm:
+
+```bash
+export ZUGAMIND_NTFY_TOPIC=<a long random name>   # then subscribe to it in the ntfy app
+export ZUGAMIND_NOTIFY_WEBHOOK=https://...        # or any URL that takes a JSON POST
+zugamind notify --test
+```
+
+Or put the same in `notify.json` in the data dir
+(`{"ntfy": {"topic": "..."}, "webhook": {"url": "..."}, "on": ["wake", "alarm"]}`).
+Never in a repo `.env`: anyone who knows an ntfy topic or webhook URL can
+read or post to it, so ZugaMind reads them only from your environment or
+your private data dir and never writes them to a log or the journal.
+HTTPS only (http for localhost), no redirects followed, a 5-second timeout,
+at most 12 alerts an hour, and a failed send never stops a cycle. On the
+public ntfy.sh server anyone with the topic name can read the messages: use
+a long random topic, your own ntfy server, or a webhook if your agent's
+replies are sensitive.
 
 ## Extending ZugaMind — write your own scanner
 

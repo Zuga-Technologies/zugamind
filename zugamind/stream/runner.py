@@ -125,6 +125,7 @@ from scanners import (
 )
 from scanners.devbox import SCANNERS as _DEVBOX_SCANNERS
 from scanners.scheduler import get_scheduler
+from foundation import notify as notify_mod
 
 logger = logging.getLogger("zugamind.stream.runner")
 
@@ -493,6 +494,8 @@ class StreamRunner:
             if suppressed:
                 event["repeats_suppressed"] = suppressed
             journal.append_event("alarm", event)
+            if not self.dry_run:
+                self._notify_person("alarm", "ZugaMind alarm", event["detail"])
             return state
         return transition_state(state, "FOCUSED", f"winner from {winner_dict['source_module']}")
 
@@ -810,6 +813,9 @@ class StreamRunner:
                 self._save_state_safe(state)
                 self._post_action_integrity(winner_dict, harness_results, enabled_configs)
                 self._notify_dispatched(winner_dict, harness_results)
+                msg = notify_mod.wake_message(winner_dict, harness_results)
+                if msg and not self.dry_run:
+                    self._notify_person("wake", *msg)
 
             return harness_results
         except Exception as e:  # noqa: BLE001 — fail-closed: no gate error reaches a harness call
@@ -820,6 +826,18 @@ class StreamRunner:
                 "failure_reason": map_local_slug(skip_reason),
             })
             return []
+
+    def _notify_person(self, event: str, title: str, message: str) -> None:
+        """Push to the person's phone/webhook if they set one up (foundation/notify.py).
+        Journals the outcome by channel NAME only; never the topic or URL."""
+        try:
+            res = notify_mod.notify(event, title, message)
+        except Exception as e:  # noqa: BLE001 — notify never raises, but a cycle must survive if it does
+            res = {"sent": [], "failed": {"notify": type(e).__name__}}
+        if res.get("sent") or res.get("failed"):
+            journal.append_event("person_notified", {
+                "event": event, "sent": res.get("sent", []), "failed": res.get("failed", {}),
+            })
 
     def _notify_dispatched(
         self, winner_dict: Dict[str, Any], harness_results: List[Dict[str, Any]],
