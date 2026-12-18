@@ -41,8 +41,14 @@ endorsed by Anthropic.
 
 ## Install
 
-**Requirements: Python 3.10+ and git. Nothing else** — zero dependencies
-means there is no install step:
+**Requirements: Python 3.10+. Nothing else** — zero dependencies.
+
+```bash
+pip install zugamind
+zugamind doctor       # what is set up and what is missing
+```
+
+Or from a clone (the demo and the example harness configs live here):
 
 ```bash
 git clone https://github.com/Zuga-Technologies/zugamind.git

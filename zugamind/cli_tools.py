@@ -323,7 +323,8 @@ def run_doctor(fix: bool = False, ollama: Optional[Callable[[], Tuple[bool, str]
         from cognition.workspace import workspace_modules  # noqa: WPS433
         cfg_path = command_actuator._config_path()
         if not cfg_path.exists():
-            add(("FAIL", "harness config", f"{cfg_path} not found — copy one from examples/harness-configs/"))
+            add(("FAIL", "harness config", f"{cfg_path} not found — copy one from examples/harness-configs/ "
+                        "(in a git clone, or https://github.com/Zuga-Technologies/zugamind/tree/main/examples/harness-configs)"))
         else:
             configs = command_actuator.load_harness_configs(cfg_path)
             enabled = [c for c in configs if c.get("enabled", True)]

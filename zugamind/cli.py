@@ -524,7 +524,9 @@ def cmd_watch(args: argparse.Namespace) -> int:
 
 
 def cmd_demo(args: argparse.Namespace) -> int:
-    demo_path = foundation_config.ZUGAMIND_DIR.parent / "demo.py"
+    # zugamind/demo.py ships inside the package, so this works from a PyPI
+    # install as well as a git clone.
+    demo_path = foundation_config.ZUGAMIND_DIR / "demo.py"
     if not demo_path.exists():
         print(f"{RED}demo.py not found at {demo_path}{RESET}")
         return 1
@@ -574,7 +576,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     from cli_tools import register as _register_tools  # noqa: WPS433 — keeps this file's import graph small
     _register_tools(sub)
 
-    args = parser.parse_args(argv)
+    # REMAINDER does not catch a leading option under a subparser
+    # (`zugamind demo --cycles 3` would be "unrecognized arguments"), so the
+    # demo's own flags are passed through here; every other command stays strict.
+    args, extra = parser.parse_known_args(argv)
+    if extra:
+        if args.command != "demo":
+            parser.error(f"unrecognized arguments: {' '.join(extra)}")
+        args.rest = extra + (args.rest or [])
     if args.command is None:
         args.interval = 420
         args.dry_run = False

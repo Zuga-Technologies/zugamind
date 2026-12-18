@@ -175,7 +175,7 @@ def test_bare_zugamind_reports_a_failed_start_instead_of_a_traceback(monkeypatch
 
 def test_demo_never_spends_without_an_explicit_live_flag(monkeypatch, capsys):
     import importlib.util
-    spec = importlib.util.spec_from_file_location("demo_under_test", Path(cli.__file__).parent.parent / "demo.py")
+    spec = importlib.util.spec_from_file_location("demo_under_test", Path(cli.__file__).parent / "demo.py")
     demo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(demo)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-NOT-REAL")
@@ -227,3 +227,25 @@ def test_status_shows_paused_when_the_pause_file_exists(data_dir, monkeypatch, c
     (data_dir / "PAUSE").write_text("", encoding="utf-8")
     cli.cmd_status(None)
     assert "PAUSED" in capsys.readouterr().out
+
+
+# --- 2026-12-18: the demo must work from a PyPI install, not only a clone ----------------------
+
+def test_demo_ships_inside_the_package_and_takes_its_own_flags(monkeypatch):
+    # The wheel only contains zugamind/, so the CLI must find the demo there.
+    assert (Path(cli.__file__).parent / "demo.py").exists()
+    calls = {}
+
+    def fake_call(cmd):
+        calls["cmd"] = cmd
+        return 0
+    monkeypatch.setattr(cli.subprocess, "call", fake_call)
+    assert cli.main(["demo", "--cycles", "2"]) == 0
+    assert calls["cmd"][1].endswith(str(Path("zugamind") / "demo.py"))
+    assert calls["cmd"][2:] == ["--cycles", "2"]
+
+
+def test_flags_a_command_does_not_know_are_still_refused():
+    import pytest as _pytest
+    with _pytest.raises(SystemExit):
+        cli.main(["status", "--bogus"])
