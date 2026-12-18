@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zugamind"
-version = "0.8.1"
+version = "0.8.2"
 description = "A stdlib-only Global Workspace Theory (GWT) cognitive substrate for autonomous agents that routes deliberate work to Claude."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -22,3 +22,6 @@ zugamind = "zugamind.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["zugamind*"]
+
+[tool.setuptools.package-data]
+zugamind = ["harness_configs/*.json"]

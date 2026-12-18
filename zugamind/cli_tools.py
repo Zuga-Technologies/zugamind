@@ -323,8 +323,8 @@ def run_doctor(fix: bool = False, ollama: Optional[Callable[[], Tuple[bool, str]
         from cognition.workspace import workspace_modules  # noqa: WPS433
         cfg_path = command_actuator._config_path()
         if not cfg_path.exists():
-            add(("FAIL", "harness config", f"{cfg_path} not found — copy one from examples/harness-configs/ "
-                        "(in a git clone, or https://github.com/Zuga-Technologies/zugamind/tree/main/examples/harness-configs)"))
+            add(("FAIL", "harness config", f"{cfg_path} not found — run `zugamind init claude-code` (or codex, openclaw, hermes; "
+                        "same files as examples/harness-configs/)"))
         else:
             configs = command_actuator.load_harness_configs(cfg_path)
             enabled = [c for c in configs if c.get("enabled", True)]
@@ -685,6 +685,92 @@ def cmd_self_mod(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
+# init: write a harness config from the copies shipped in the package
+# ---------------------------------------------------------------------------
+
+BUNDLED_HARNESS_DIR = Path(__file__).resolve().parent / "harness_configs"
+
+
+def bundled_harnesses() -> List[str]:
+    return sorted(p.stem for p in BUNDLED_HARNESS_DIR.glob("*.json"))
+
+
+def cmd_init(args: argparse.Namespace) -> int:
+    """Copy one shipped harness config into the live harness.json.
+
+    Adds to an existing file instead of replacing it; an entry with the same
+    name is only replaced with --force. Ships disabled like every config:
+    --enable is the explicit act that lets it wake anything."""
+    from act import command_actuator  # noqa: WPS433
+
+    names = bundled_harnesses()
+    if args.harness not in names:
+        print(f"unknown harness {args.harness!r}; one of: {', '.join(names)}")
+        return 1
+    entries = json.loads((BUNDLED_HARNESS_DIR / f"{args.harness}.json").read_text(encoding="utf-8"))
+    if isinstance(entries, dict):
+        entries = entries.get("harnesses", [entries])
+    for e in entries:
+        e["enabled"] = bool(args.enable)
+
+    target = command_actuator._config_path()
+    existing: List[Dict[str, Any]] = []
+    if target.exists():
+        try:
+            raw = json.loads(target.read_text(encoding="utf-8"))
+        except ValueError:
+            print(f"{target} is not valid JSON; fix or move it, then run init again")
+            return 1
+        existing = raw.get("harnesses", []) if isinstance(raw, dict) else list(raw)
+    new_names = {e.get("name") for e in entries}
+    clash = [e.get("name") for e in existing if e.get("name") in new_names]
+    if clash and not args.force:
+        print(f"{target} already has {', '.join(clash)}; pass --force to replace it")
+        return 1
+    merged = [e for e in existing if e.get("name") not in new_names] + entries
+    target.parent.mkdir(parents=True, exist_ok=True)
+    from foundation.fs import atomic_write_text  # noqa: WPS433
+
+    atomic_write_text(target, json.dumps(merged, indent=2) + "\n")
+
+    if args.enable:
+        state = "ENABLED: it can wake your agent"
+    else:
+        state = "disabled (nothing wakes until you run init again with --enable --force)"
+    print(f"wrote {args.harness} to {target}, {state}.")
+    print("next: zugamind doctor   then   zugamind verify --dry-run   then   zugamind start")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# receipts: your own wakes-vs-cron number, from your journal
+# ---------------------------------------------------------------------------
+
+def cmd_receipts(args: argparse.Namespace) -> int:
+    import wake_receipts as wr  # noqa: WPS433
+    from continuity import journal  # noqa: WPS433
+
+    jf = journal.JOURNAL_FILE
+    if args.journal:
+        paths = [Path(p) for p in args.journal]
+    else:
+        paths = sorted(jf.parent.glob(jf.stem + "*.jsonl"))
+    events = wr.read_events(paths)
+    summary = wr.summarize(events, cron_minutes=args.cron_minutes)
+    if summary is None:
+        print("no cycles in the journal yet; run the daemon for a few days, then try again")
+        return 0
+    if args.transcripts:
+        costs = wr.price_wakes(args.transcripts, events[0][0], events[-1][0])
+        summary = wr.add_costs(summary, costs)
+    if args.json:
+        print(json.dumps(summary, indent=2))
+    else:
+        print(wr.format_summary(summary))
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # registration
 # ---------------------------------------------------------------------------
 
@@ -731,6 +817,21 @@ def register(sub: "argparse._SubParsersAction") -> None:
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_report)
 
+    p = sub.add_parser("init", help="write a harness config (claude-code, codex, openclaw, hermes, "
+                                    "generic-webhook) to harness.json; disabled unless --enable")
+    p.add_argument("harness", help="one of: " + ", ".join(bundled_harnesses()))
+    p.add_argument("--enable", action="store_true", help="let it wake your agent (the explicit act)")
+    p.add_argument("--force", action="store_true", help="replace an entry with the same name")
+    p.set_defaults(func=cmd_init)
+
+    p = sub.add_parser("receipts", help="how often ZugaMind woke your agent vs a cron, from your journal")
+    p.add_argument("--cron-minutes", type=int, default=30, help="cron interval to compare against (default 30)")
+    p.add_argument("--journal", nargs="+", help="journal files (default: every segment in the data dir)")
+    p.add_argument("--transcripts", help="a Claude Code projects folder: price each wake session "
+                                         "at API list price (an estimate, not money billed)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_receipts)
+
     p = sub.add_parser("self-mod", help="rewrite one facet's runtime override (data/overrides/<facet>.md) "
                                         "under the 24h per-file cooldown; applies only if "
                                         "ZUGAMIND_SELF_MOD_ENABLED, else records the proposal")
@@ -749,4 +850,4 @@ def register(sub: "argparse._SubParsersAction") -> None:
 
 __all__ = ["register", "run_doctor", "explain_cycle", "summarize_event", "parse_when",
            "cmd_doctor", "cmd_logs", "cmd_budget", "cmd_explain", "cmd_verify", "cmd_report",
-           "cmd_self_mod"]
+           "cmd_self_mod", "cmd_init", "cmd_receipts", "bundled_harnesses"]

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
@@ -329,3 +330,65 @@ def test_render_markdown_handles_headings_bullets_and_inline():
     out = cli.render_markdown("# Title\n- item with **bold** and `code`\nplain", width=60)
     assert "Title" in out and "item with" in out and "plain" in out
     assert "**" not in out and "`" not in out
+
+
+# --- 0.8.2: init + receipts (setup in one command, your own wakes-vs-cron number) ----------
+
+def test_bundled_harness_configs_match_the_examples_folder():
+    # The package ships copies so `pip install` users can run init; they must not drift.
+    pkg = Path(cli_tools.__file__).resolve().parent / "harness_configs"
+    ex = Path(cli_tools.__file__).resolve().parent.parent / "examples" / "harness-configs"
+    names = sorted(p.name for p in pkg.glob("*.json"))
+    assert names == sorted(p.name for p in ex.glob("*.json")) and "claude-code.json" in names
+    for n in names:
+        assert (pkg / n).read_bytes() == (ex / n).read_bytes(), n
+
+
+def test_init_writes_a_disabled_config_and_doctor_stops_failing_on_it(data_dir, capsys):
+    rc = cli_tools.cmd_init(_ns(harness="claude-code", enable=False, force=False))
+    assert rc == 0
+    cfg = json.loads((data_dir / "harness.json").read_text(encoding="utf-8"))
+    assert [c["name"] for c in cfg] == ["claude-code"] and cfg[0]["enabled"] is False
+    capsys.readouterr()
+    cli_tools.cmd_doctor(_ns(fix=False, json=False))
+    assert "[FAIL] harness config" not in capsys.readouterr().out
+
+
+def test_init_keeps_other_harnesses_and_refuses_to_clobber_without_force(data_dir, capsys):
+    (data_dir / "harness.json").write_text(json.dumps([{"name": "mine", "command": ["x"]}]), encoding="utf-8")
+    assert cli_tools.cmd_init(_ns(harness="codex", enable=True, force=False)) == 0
+    names = [c["name"] for c in json.loads((data_dir / "harness.json").read_text(encoding="utf-8"))]
+    assert names == ["mine", "codex"]
+    assert cli_tools.cmd_init(_ns(harness="codex", enable=False, force=False)) == 1
+    assert "--force" in capsys.readouterr().out
+    assert cli_tools.cmd_init(_ns(harness="codex", enable=False, force=True)) == 0
+    cfg = json.loads((data_dir / "harness.json").read_text(encoding="utf-8"))
+    assert [c["name"] for c in cfg] == ["mine", "codex"] and cfg[1]["enabled"] is False
+
+
+def test_init_rejects_an_unknown_harness(data_dir, capsys):
+    assert cli_tools.cmd_init(_ns(harness="nope", enable=False, force=False)) == 1
+    assert "claude-code" in capsys.readouterr().out
+    assert not (data_dir / "harness.json").exists()
+
+
+def test_receipts_counts_wakes_against_a_cron(data_dir, capsys):
+    lines = []
+    for day in (1, 2):
+        for h in range(3):
+            lines.append({"ts": f"2026-12-0{day}T0{h}:00:00+00:00", "kind": "cycle"})
+    lines.append({"ts": "2026-12-01T05:00:00+00:00", "kind": "harness_invocation", "ok": True})
+    lines.append({"ts": "2026-12-01T06:00:00+00:00", "kind": "harness_invocation", "ok": False})
+    lines.append({"ts": "2026-12-01T07:00:00+00:00", "kind": "harness_invocation", "ok": True, "dry_run": True})
+    lines.append({"ts": "2026-12-02T05:00:00+00:00", "kind": "wake_filtered"})
+    (data_dir / "journal.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\n", encoding="utf-8")
+    assert cli_tools.cmd_receipts(_ns(cron_minutes=30, journal=None, transcripts=None, json=True)) == 0
+    s = json.loads(capsys.readouterr().out)
+    assert s["days_running"] == 2 and s["cycles"] == 6
+    assert s["wakes_ok"] == 1 and s["wakes_failed"] == 1      # the dry run is not a wake
+    assert s["cron_wakes"] == 96 and s["days_with_zero_wakes"] == 1 and s["held_by_floor"] == 1
+
+
+def test_receipts_on_an_empty_journal_says_so(data_dir, capsys):
+    assert cli_tools.cmd_receipts(_ns(cron_minutes=30, journal=None, transcripts=None, json=False)) == 0
+    assert "no cycles" in capsys.readouterr().out

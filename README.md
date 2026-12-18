@@ -45,8 +45,14 @@ endorsed by Anthropic.
 
 ```bash
 pip install zugamind
-zugamind doctor       # what is set up and what is missing
+zugamind demo                  # offline demo: no key, no network
+zugamind init claude-code      # write the harness config (or codex, openclaw, hermes)
+zugamind doctor                # what is set up and what is missing
 ```
+
+After it has run for a few days, `zugamind receipts` prints your own version
+of the number at the top: how many times it woke your agent, against how many
+times a 30-minute cron would have.
 
 Or from a clone (the demo and the example harness configs live here):
 
@@ -101,6 +107,9 @@ zugamind logs -f                # follow (rotation-aware); --json for jq
 zugamind budget                 # this month's spend vs the cap, calls by tier, pace
 zugamind explain                # why did the last winning cycle wake (or not)
 zugamind verify --dry-run       # the end-to-end canary wake test
+zugamind init claude-code       # write a harness config (disabled; --enable to go live)
+zugamind receipts               # your wakes vs a 30-min cron, from your journal
+zugamind receipts --transcripts ~/.claude/projects/<project>   # + API-equivalent cost per wake
 ```
 
 Ctrl-C on `zugamind`/`zugamind watch` only stops *watching* — the daemon
