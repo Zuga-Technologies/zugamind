@@ -528,6 +528,24 @@ def test_an_eval_governance_pilot_with_institutes_is_public_affairs():
     ) == ai_labs._RELEVANCE_DEFAULT
 
 
+def test_policy_principles_essay_is_public_affairs():
+    """Point 16 in the module docstring, the 2026-12-15 22:11Z wake
+    (hm-#1261). [anthropic] "Policy principles for embedding independent
+    evaluators in frontier AI companies" is the same public-affairs essay
+    class "policy ideas" has demoted since 2026-08-18 -- just a surface form
+    the list had not seen. Must demote at lab="anthropic", where the bare
+    DEFAULT tier bought the session, and must NOT touch a title using
+    "policy" in its RL sense."""
+    title = ("Policy principles for embedding independent evaluators in "
+             "frontier AI companies")
+    relevance = ai_labs._relevance_for(title, "", lab="anthropic")
+    assert relevance == ai_labs._RELEVANCE_NON_WORK
+    assert _salience(relevance, 0.25) < 0.550
+    assert ai_labs._relevance_for(
+        "Policy optimization for tool use", "", lab="anthropic",
+    ) == ai_labs._RELEVANCE_DEFAULT
+
+
 def test_a_partnership_titled_as_a_verb_is_public_affairs():
     """Point 14 in the module docstring, the 2026-10-23 02:05 EDT wake.
     "OpenAI and Poland's NASK partner to advance AI safety and security" is a

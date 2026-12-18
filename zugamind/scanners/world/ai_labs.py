@@ -420,6 +420,17 @@ eight separate times over twelve days and bought a harness wake:
    that ships a consumer app's feature log under these headlines, where the
    others ship research and platform news.
 
+16. "POLICY PRINCIPLES" IS THE SAME ESSAY AS "POLICY IDEAS", NOT A NEW CLASS.
+   Dec 15 2026 22:11Z, briefing zugamind_briefing_6f964114: [anthropic]
+   "Policy principles for embedding independent evaluators in frontier AI
+   companies" scored DEFAULT 0.75 and bought a session (hm-#1261). It is the
+   same public-affairs essay "policy ideas" already demotes since the
+   2026-08-18 wake; the list just never learned this surface form of it.
+   Matched as the narrow phrase "policy principles", not the bare "policy"
+   stem -- the comment above this pattern already explains why bare "policy"
+   stays out (an RL "policy" is technical, and "A new policy gradient method
+   for agent training" must keep its DEFAULT reading).
+
 Stdlib only. Failure-silent per scanner contract. Cached 30min on disk.
 """
 from __future__ import annotations
@@ -705,7 +716,8 @@ def _parse_date(value: str) -> float | None:
 # test protects) or "piloting" promoted to HIGH (a pilot is not a launch).
 _PUBLIC_AFFAIRS_RE = re.compile(
     r"national\s+security|democratic\s+oversight|public\s+policy"
-    r"|\bai\s+policy\b|policy\s+ideas|policymaker|regulator|regulation"
+    r"|\bai\s+policy\b|policy\s+ideas|policy\s+principles|policymaker"
+    r"|regulator|regulation"
     r"|legislation|lawmaker|\bcongress\b|\bparliament\b|\bai\s+act\b"
     r"|\belections?\b|\bgovernments?\b|global\s+affairs|public\s+affairs"
     # `\bnonprofit\b` matched neither surface form these posts use -- the word
