@@ -1,0 +1,16 @@
+# zugamind receipts --outcomes, run 2026-12-18 on the deployment in README.md
+# --transcripts <Claude Code projects folder> --repo <each of 54 local git repos>
+# --note-pattern for: memory saves, the wake-notes file, STATUS.md, memory folder
+
+Outcomes of 341 wakes (249 graded; basis: no session log 92, session log 249):
+  landed on main/master within 48h: 18 (7%)
+  changed something else (edit, branch commit, ticket, message): 28
+  wrote a note only: 189
+  no write at all: 14
+  no session log or repo to grade from: 92
+  landed or changed something: 18%; counting notes too: 94%
+  by wake source (wakes: landed / changed / noted / nothing):
+    priority_goals        225: 10 / 23 / 174 / 1  (16% landed or changed)
+    world_signals         112: 7 / 5 / 14 / 13  (31% landed or changed)
+    repo_issues             2: 0 / 0 / 0 / 0  (n/a landed or changed)
+    infrastructure          2: 1 / 0 / 1 / 0  (50% landed or changed)

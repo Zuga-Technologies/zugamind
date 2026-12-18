@@ -392,3 +392,37 @@ def test_receipts_counts_wakes_against_a_cron(data_dir, capsys):
 def test_receipts_on_an_empty_journal_says_so(data_dir, capsys):
     assert cli_tools.cmd_receipts(_ns(cron_minutes=30, journal=None, transcripts=None, json=False)) == 0
     assert "no cycles" in capsys.readouterr().out
+
+
+def test_receipts_outcomes_grades_from_a_repo_window(data_dir, tmp_path, capsys):
+    import shutil
+    import subprocess
+    if shutil.which("git") is None:
+        pytest.skip("needs git")
+    repo = tmp_path / "r"
+    repo.mkdir()
+    env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+           "GIT_AUTHOR_DATE": "2026-12-01T07:00:00+00:00",
+           "GIT_COMMITTER_DATE": "2026-12-01T07:00:00+00:00"}
+    import os
+    env = dict(os.environ, **env)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True, env=env)
+    (repo / "f").write_text("x", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "f"], check=True, env=env)
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "work"], check=True, env=env)
+    lines = [{"ts": "2026-12-01T04:00:00+00:00", "kind": "cycle",
+              "winner": {"source_module": "goals"}},
+             {"ts": "2026-12-01T05:00:00+00:00", "kind": "harness_invocation", "ok": True}]
+    (data_dir / "journal.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\n",
+                                            encoding="utf-8")
+    assert cli_tools.cmd_receipts(_ns(cron_minutes=30, journal=None, transcripts=None, json=True,
+                                      outcomes=True, repo=[str(repo)], window_hours=48.0,
+                                      note_pattern=None)) == 0
+    s = json.loads(capsys.readouterr().out)
+    assert s["outcomes"]["grades"]["landed"] == 1
+    assert s["outcomes"]["basis"] == {"time window (estimate)": 1}
+    assert cli_tools.cmd_receipts(_ns(cron_minutes=30, journal=None, transcripts=None, json=False,
+                                      outcomes=True, repo=None, window_hours=48.0,
+                                      note_pattern=None)) == 0
+    assert "give --transcripts and/or --repo" in capsys.readouterr().out

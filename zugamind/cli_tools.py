@@ -763,10 +763,31 @@ def cmd_receipts(args: argparse.Namespace) -> int:
     if args.transcripts:
         costs = wr.price_wakes(args.transcripts, events[0][0], events[-1][0])
         summary = wr.add_costs(summary, costs)
+    outcomes = None
+    if getattr(args, "outcomes", False):
+        import wake_outcomes as wo  # noqa: WPS433
+
+        wakes = wo.wakes_from_events(events)
+        if args.transcripts:
+            wo.match_sessions(wakes, wo.find_sessions(args.transcripts))
+        repos = [str(Path(r).expanduser()) for r in (getattr(args, "repo", None) or [])]
+        # With session logs given, a wake whose log is gone stays "unknown"
+        # rather than mixing exact grades with time-window guesses.
+        wo.grade_wakes(wakes, repos, window_hours=args.window_hours,
+                       note_patterns=getattr(args, "note_pattern", None) or (),
+                       estimate=not args.transcripts)
+        outcomes = wo.summarize_outcomes(wakes)
+        summary["outcomes"] = outcomes
     if args.json:
         print(json.dumps(summary, indent=2))
     else:
         print(wr.format_summary(summary))
+        if outcomes is not None:
+            import wake_outcomes as wo  # noqa: WPS433
+            print()
+            print(wo.format_outcomes(outcomes, args.window_hours))
+            if not args.transcripts and not getattr(args, "repo", None):
+                print("  (give --transcripts and/or --repo to grade wakes)")
     return 0
 
 
@@ -828,7 +849,19 @@ def register(sub: "argparse._SubParsersAction") -> None:
     p.add_argument("--cron-minutes", type=int, default=30, help="cron interval to compare against (default 30)")
     p.add_argument("--journal", nargs="+", help="journal files (default: every segment in the data dir)")
     p.add_argument("--transcripts", help="a Claude Code projects folder: price each wake session "
-                                         "at API list price (an estimate, not money billed)")
+                                         "at API list price (an estimate, not money billed); "
+                                         "with --outcomes, read what each wake session did")
+    p.add_argument("--outcomes", action="store_true",
+                   help="grade what each wake led to: landed on main, changed something, "
+                        "note only, nothing")
+    p.add_argument("--repo", action="append", metavar="PATH",
+                   help="a git repo the agent works in (repeat for several); commits are "
+                        "checked against it")
+    p.add_argument("--window-hours", type=float, default=48.0,
+                   help="a commit counts as landed if it reached main/master this soon (default 48)")
+    p.add_argument("--note-pattern", action="append", metavar="REGEX",
+                   help="paths or commands that are bookkeeping, not work (e.g. 'NOTES\\.md$'); "
+                        "a wake whose only writes match is graded 'noted'")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_receipts)
 

@@ -51,6 +51,42 @@ Reproduce: [`wake_receipts.py`](wake_receipts.py) (stdlib only; every path is
 an argument). Output of the run quoted here:
 [`wake_receipts_output.txt`](wake_receipts_output.txt).
 
+## What the wakes led to
+
+Fewer wakes only matter if the wakes do something. `zugamind receipts
+--outcomes` reads each wake's Claude Code session log, sees which tool calls
+actually ran (a call a hook refused does not count), and checks every commit
+against the repos you name. Of the 341 successful wakes, 249 still have a
+session log (logs before late September were deleted by Claude Code's 30-day
+cleanup):
+
+| Outcome | Wakes | |
+|---|---|---|
+| A commit that reached main within 48h | 18 | 7% |
+| Changed something else: filed a ticket, sent a message, edited a file, committed to a branch | 28 | 11% |
+| Wrote a status note only (goal note, ticket note, status line) | 189 | 76% |
+| No write at all | 14 | 6% |
+
+**So 18% of graded wakes changed something, and 7% landed code.** We count a
+commit that only touched a notes or status file as a note, not as work. Most
+wakes (225 of 341) came from goals going stale; those usually end with the
+agent checking where the goal stands and writing that down (16% changed
+something). News wakes were rarer and changed something more often (31%), and
+12 of the 18 landed commits were fixes to ZugaMind's own filters or launcher
+after a wake that should not have happened.
+
+That is the honest shape: ZugaMind is good at deciding *when* to look, and the
+looking is cheap, but most looks end in a note. Run it on your own setup:
+
+```
+zugamind receipts --outcomes --transcripts ~/.claude/projects/<project> \
+    --repo ~/code/app --repo ~/code/lib --note-pattern 'NOTES\.md$'
+```
+
+Without session logs it falls back to "any commit in the repo within 48h of
+the wake", labelled as an estimate (it over-counts when other people commit).
+Output of our run: [`wake_outcomes_output.txt`](wake_outcomes_output.txt).
+
 ## Three wakes that caught something real
 
 1. **The always-on box was 99% full (Dec 5).** The infrastructure scanner

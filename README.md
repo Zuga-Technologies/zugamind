@@ -110,6 +110,8 @@ zugamind verify --dry-run       # the end-to-end canary wake test
 zugamind init claude-code       # write a harness config (disabled; --enable to go live)
 zugamind receipts               # your wakes vs a 30-min cron, from your journal
 zugamind receipts --transcripts ~/.claude/projects/<project>   # + API-equivalent cost per wake
+zugamind receipts --outcomes --transcripts ~/.claude/projects/<project> --repo ~/code/app
+                                # + what each wake led to: landed on main, changed something, note, nothing
 ```
 
 Ctrl-C on `zugamind`/`zugamind watch` only stops *watching* — the daemon

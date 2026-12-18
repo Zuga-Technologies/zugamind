@@ -117,6 +117,10 @@ def test_real_invocation_runs_tiny_command_and_captures_output(tmp_path, monkeyp
     events = journal.read_events()
     assert events[-1]["kind"] == "harness_invocation"
     assert events[-1]["ok"] is True
+    # receipts --outcomes finds the wake's session by these two (0.9.0)
+    assert events[-1]["briefing"].startswith("zugamind_briefing_")
+    assert events[-1]["briefing"] in result["stdout"]
+    assert events[-1]["started"] <= events[-1]["ts"]
 
 
 def test_timeout_path_returns_ok_false_never_raises(tmp_path, monkeypatch):

@@ -497,6 +497,9 @@ def invoke_harness(config: Dict[str, Any], briefing: str, dry_run: bool = False)
             result = {"ok": True, "harness": name, "dry_run": True, "would_run": argv}
         else:
             timeout_sec = _cap(config, "timeout_sec", _DEFAULT_TIMEOUT_SEC)
+            # The briefing's file name and the start time let `zugamind
+            # receipts --outcomes` find this wake's session exactly.
+            started = datetime.now(timezone.utc).isoformat()
             try:
                 rc, out, err, timed_out = _run_harness(argv, timeout_sec)
                 if timed_out:
@@ -519,6 +522,8 @@ def invoke_harness(config: Dict[str, Any], briefing: str, dry_run: bool = False)
                         "returncode": rc,
                         "stdout": out[:_STDOUT_STDERR_CAP],
                         "stderr": err[:_STDOUT_STDERR_CAP],
+                        "briefing": os.path.basename(briefing_path),
+                        "started": started,
                     }
             except Exception as e:  # noqa: BLE001 — never raise out of invoke_harness
                 error = f"invoke_error:{e}"
