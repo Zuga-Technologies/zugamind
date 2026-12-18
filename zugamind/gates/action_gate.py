@@ -222,6 +222,17 @@ def _resolve_budget_helpers():
 
 
 def _resolve_claude_caller():
+    """The paid-tier caller: the Anthropic API (default) or, with
+    ZUGAMIND_CLAUDE_BACKEND=claude_code_cli, the user's own `claude -p`
+    login. Same signature and contract either way; the budget gate around
+    it is unchanged. An unknown value falls back to the API with a warning
+    rather than silently picking something."""
+    backend = os.environ.get("ZUGAMIND_CLAUDE_BACKEND", "api").strip().lower()
+    if backend == "claude_code_cli":
+        from cognition.models.claude_code_cli import query_claude_code_cli  # noqa: WPS433
+        return query_claude_code_cli
+    if backend not in ("", "api"):
+        logger.warning("action_gate: unknown ZUGAMIND_CLAUDE_BACKEND=%r, using the API", backend)
     from cognition.models.claude import query_claude_api  # noqa: WPS433
     return query_claude_api
 

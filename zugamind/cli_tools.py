@@ -351,8 +351,19 @@ def run_doctor(fix: bool = False, ollama: Optional[Callable[[], Tuple[bool, str]
         add(("FAIL", "harness config", f"could not load: {e}"))
 
     # 2. keys (presence only — never the value)
-    add(("OK" if os.environ.get("ANTHROPIC_API_KEY") else "WARN", "ANTHROPIC_API_KEY",
-         "set" if os.environ.get("ANTHROPIC_API_KEY") else "not set — paid tiers (haiku/sonnet/opus) will return None"))
+    backend = os.environ.get("ZUGAMIND_CLAUDE_BACKEND", "api").strip().lower()
+    if backend == "claude_code_cli":
+        from cognition.models.claude_code_cli import claude_executable  # noqa: WPS433
+        exe = claude_executable()
+        add(("OK" if exe else "FAIL", "paid tiers via claude_code_cli",
+             f"`claude` found ({exe}); calls use your Claude Code login, the API key is not sent"
+             if exe else "ZUGAMIND_CLAUDE_BACKEND=claude_code_cli but no `claude` CLI on PATH "
+                         "(or ZUGAMIND_CLAUDE_CLI) — paid tiers will return None"))
+    else:
+        add(("OK" if os.environ.get("ANTHROPIC_API_KEY") else "WARN", "ANTHROPIC_API_KEY",
+             "set" if os.environ.get("ANTHROPIC_API_KEY") else
+             "not set — paid tiers (haiku/sonnet/opus) will return None "
+             "(or set ZUGAMIND_CLAUDE_BACKEND=claude_code_cli to use your Claude Code login)"))
 
     tier = os.environ.get("ZUGAMIND_WAKE_TIER", "").strip()
     if tier and tier not in ("local", "haiku", "sonnet", "opus"):

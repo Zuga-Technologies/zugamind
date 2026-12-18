@@ -166,7 +166,7 @@ so the harness only wakes for sources you care about.
 
 ```bash
 python runner.py --once --dry-run   # one full cycle; journals the would-be wake, no spend
-python runner.py --daemon           # always-on (set ANTHROPIC_API_KEY for paid tiers)
+python runner.py --daemon           # always-on (ANTHROPIC_API_KEY, or your Claude Code login, for paid tiers)
 ```
 
 Unlike `demo.py`, `runner.py` makes real read-only HTTP requests (the
@@ -250,6 +250,27 @@ at most 12 alerts an hour, and a failed send never stops a cycle. On the
 public ntfy.sh server anyone with the topic name can read the messages: use
 a long random topic, your own ntfy server, or a webhook if your agent's
 replies are sensitive.
+
+## No API key? Use your Claude Code login (opt-in)
+
+ZugaMind's own judgment calls (the haiku/sonnet/opus tiers of the action
+gate) normally need `ANTHROPIC_API_KEY`. If you already use Claude Code, set
+
+```bash
+export ZUGAMIND_CLAUDE_BACKEND=claude_code_cli
+zugamind doctor          # confirms it found `claude`
+```
+
+and those calls run through `claude -p` as the account you are signed in
+to, with the API key removed from its environment. Each call runs with no
+tools, no MCP servers, no settings files or hooks, no saved session, in an
+empty temporary folder: it can answer, nothing else. The monthly budget cap
+still applies: every call is counted at the list price Claude Code reports,
+so the cap bounds how much of your plan ZugaMind can use (that figure is an
+estimate, not money billed on a subscription). Proven with one live call
+through the full gate (`ZUGAMIND_LIVE_CLAUDE_CLI=1 pytest
+tests/cognition/models/test_claude_code_cli.py -k live`); the default test
+suite never calls it.
 
 ## Extending ZugaMind — write your own scanner
 
