@@ -123,6 +123,7 @@ from scanners import (
     scan_hackernews,
     scan_reddit_ai,
 )
+from scanners.devbox import SCANNERS as _DEVBOX_SCANNERS
 from scanners.scheduler import get_scheduler
 
 logger = logging.getLogger("zugamind.stream.runner")
@@ -140,6 +141,10 @@ _STATIC_SCANNERS: Dict[str, Callable[[], List[dict]]] = {
     "scan_hackernews": scan_hackernews,
     "scan_reddit_ai": scan_reddit_ai,
     "scan_ai_labs": scan_ai_labs,
+    # Dev-box pack: each returns [] until a devbox.json exists (opt-in).
+    # Wired here, not left to discover_dynamic_scanners(), because discovery
+    # trusts only git-committed files and so loads nothing from a pip install.
+    **_DEVBOX_SCANNERS,
 }
 
 

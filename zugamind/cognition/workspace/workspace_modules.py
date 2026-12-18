@@ -824,6 +824,9 @@ class WorldSignalsModule(WorkspaceModule):
         "repo_star_delta", "repo_fork", "repo_release",
         "reach_web_update", "reach_search_result",
         "usgs_quake",
+        # scanners/devbox.py: uncommitted work sitting for hours. Its weights
+        # are tuned to this module's formula (strong 0.61, weak 0.43).
+        "dirty_worktree",
     } | {
         t.strip()
         for t in os.environ.get("ZUGAMIND_WORLD_SIGNAL_EXTRA_TYPES", "").split(",")

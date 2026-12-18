@@ -112,6 +112,8 @@ zugamind receipts               # your wakes vs a 30-min cron, from your journal
 zugamind receipts --transcripts ~/.claude/projects/<project>   # + API-equivalent cost per wake
 zugamind receipts --outcomes --transcripts ~/.claude/projects/<project> --repo ~/code/app
                                 # + what each wake led to: landed on main, changed something, note, nothing
+zugamind devbox --init          # turn on the dev-box checks (disk, ports, dirty repos, heartbeats)
+zugamind devbox                 # what those checks see right now
 ```
 
 Ctrl-C on `zugamind`/`zugamind watch` only stops *watching* — the daemon
@@ -197,6 +199,34 @@ the same code path the daemon uses, nothing mocked.
 Configs are plain argv lists; `{briefing_file}` is replaced with the path to
 that cycle's markdown briefing. Each config carries `max_per_hour` and
 `max_per_day` rate limits.
+
+## Watch your own machine — the dev-box checks (opt-in)
+
+Four checks for the box your agent works on, off until you write a config.
+`zugamind devbox --init` writes `devbox.json` in the data dir with a disk
+check on your home drive and the repo you ran it in; add the rest by hand:
+
+```json
+{
+  "disk":       [{"path": "~", "min_free_gb": 10, "min_free_pct": 5}],
+  "ports":      [{"name": "api", "port": 8000}],
+  "repos":      ["~/code/app"],
+  "dirty_after_hours": 24,
+  "heartbeats": [{"name": "nightly backup", "path": "~/backups/last-ok", "max_age_hours": 26}]
+}
+```
+
+- **disk**: free space under either floor; under half of `min_free_gb` is critical.
+- **ports**: nothing answers on a local port for two checks in a row (one
+  blip is not an outage). One outage is reported once.
+- **repos**: uncommitted changes sitting longer than `dirty_after_hours`.
+  Weaker when only lockfiles, renders or build output are dirty.
+- **heartbeats**: a file a job touches when it succeeds is too old or gone.
+
+The briefing gets paths, counts, sizes and ages only: never file names
+inside a repo, file contents, diffs or log lines, so nothing in your repo
+can put instructions in front of your agent. Windows, macOS and Linux;
+stdlib only. `zugamind devbox` prints what each check sees right now.
 
 ## Extending ZugaMind — write your own scanner
 

@@ -21,8 +21,12 @@ from foundation.fs import atomic_write_text as _atomic_write_text
 from .world.hackernews import scan_hackernews
 from .world.reddit_ai import scan_reddit_ai
 from .world.ai_labs import scan_ai_labs
+from .devbox import (scan_devbox_disk, scan_devbox_ports, scan_devbox_dirty,
+                     scan_devbox_heartbeats)
 
 __all__ = ["scan_hackernews", "scan_reddit_ai", "scan_ai_labs",
+           "scan_devbox_disk", "scan_devbox_ports", "scan_devbox_dirty",
+           "scan_devbox_heartbeats",
            "discover_dynamic_scanners", "habituation_filter", "record_seen"]
 
 

@@ -792,6 +792,36 @@ def cmd_receipts(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
+# devbox: the opt-in dev-box checks (disk, ports, dirty repos, heartbeats)
+# ---------------------------------------------------------------------------
+
+def cmd_devbox(args: argparse.Namespace) -> int:
+    from foundation.fs import atomic_write_text  # noqa: WPS433
+    from scanners import devbox  # noqa: WPS433
+
+    path = devbox.config_path()
+    if args.init:
+        if path.exists() and not args.force:
+            print(f"{path} already exists; --force replaces it")
+            return 1
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_text(path, json.dumps(devbox.starter_config(), indent=2) + "\n")
+        print(f"wrote {path}: a disk check on your home drive"
+              + (" and the repo you are in" if devbox.starter_config()["repos"] else "")
+              + ". Add ports, repos and heartbeats there, then run `zugamind devbox`.")
+        return 0
+    cfg = devbox.load_config()
+    if cfg is None:
+        print(f"dev-box checks are off: no readable {path}. `zugamind devbox --init` writes one.")
+        return 0
+    lines = devbox.report(cfg)
+    print(f"dev-box checks from {path}:")
+    for ln in lines or ["(the config lists no checks)"]:
+        print("  " + ln)
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # registration
 # ---------------------------------------------------------------------------
 
@@ -865,6 +895,12 @@ def register(sub: "argparse._SubParsersAction") -> None:
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_receipts)
 
+    p = sub.add_parser("devbox", help="opt-in dev-box checks (disk, local ports, dirty repos, "
+                                      "stale heartbeats): show them now, or --init a config")
+    p.add_argument("--init", action="store_true", help="write a starter devbox.json (turns the checks on)")
+    p.add_argument("--force", action="store_true", help="with --init, replace an existing config")
+    p.set_defaults(func=cmd_devbox)
+
     p = sub.add_parser("self-mod", help="rewrite one facet's runtime override (data/overrides/<facet>.md) "
                                         "under the 24h per-file cooldown; applies only if "
                                         "ZUGAMIND_SELF_MOD_ENABLED, else records the proposal")
@@ -883,4 +919,4 @@ def register(sub: "argparse._SubParsersAction") -> None:
 
 __all__ = ["register", "run_doctor", "explain_cycle", "summarize_event", "parse_when",
            "cmd_doctor", "cmd_logs", "cmd_budget", "cmd_explain", "cmd_verify", "cmd_report",
-           "cmd_self_mod", "cmd_init", "cmd_receipts", "bundled_harnesses"]
+           "cmd_self_mod", "cmd_init", "cmd_receipts", "cmd_devbox", "bundled_harnesses"]
