@@ -274,6 +274,8 @@ suite never calls it.
 
 ## Extending ZugaMind — write your own scanner
 
+> Optional, off by default: `act/selfcrud.py` lets the engine draft a scanner for itself. A draft passes a static check and a sandboxed dry run, and goes live only when a human supplies `ZUGAMIND_SELFCRUD_APPROVE_TOKEN`. Enable with `ZUGAMIND_SELFCRUD=1`; it never loads a promoted scanner into the running loop.
+
 The shipped scanners (HackerNews, Reddit, GitHub issues, AI-labs feeds) are
 illustrative (the USGS earthquake scanner is off unless you set
 `ZUGAMIND_USGS_QUAKES=1`; it then polls `earthquake.usgs.gov` only), not exhaustive — see [Limitations](#limitations). Watching your
