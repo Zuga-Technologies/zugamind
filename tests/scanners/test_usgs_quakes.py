@@ -27,6 +27,7 @@ WAKE_BAR_MIN = 0.50    # lowest
 @pytest.fixture
 def cache(tmp_path, monkeypatch):
     monkeypatch.setenv("ZUGAMIND_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ZUGAMIND_USGS_QUAKES", "1")
     monkeypatch.delenv("ZUGAMIND_QUAKE_PROMOTE_MAG", raising=False)
     monkeypatch.setattr(uq.time, "time", lambda: NOW)
     return tmp_path / "scanner_cache"
@@ -215,3 +216,15 @@ def test_scheduler_knows_this_source():
     from scanners.scheduler import _STATIC_SPECS
     spec = _STATIC_SPECS["scan_usgs_quakes"]
     assert spec.base_cadence_secs >= 300  # be a polite poller of a public service
+
+
+def test_off_by_default_makes_no_network_call(tmp_path, monkeypatch):
+    monkeypatch.setenv("ZUGAMIND_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("ZUGAMIND_USGS_QUAKES", raising=False)
+    import socket
+
+    def boom(*a, **k):
+        raise AssertionError("usgs_quakes touched the network while off")
+    monkeypatch.setattr(socket.socket, "connect", boom)
+    monkeypatch.setattr(socket, "create_connection", boom)
+    assert uq.scan_usgs_quakes() == []

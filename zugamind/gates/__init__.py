@@ -53,6 +53,8 @@ protection (that was the state of the last three until 2026-08-29).
                          and <- cognition.proposer, which turns a grounded
                          SELF reflection into one standing line under
                          ZUGAMIND_SELF_MOD_PROPOSER_ENABLED)
+  LIBRARY contract_gate  refuses tool calls that break a declared
+                         contract (not wired; call ContractGate.check)
 
 The self-modification lane end to end, and the flag that arms each hop
 (all default off; the guard runs and journals regardless):

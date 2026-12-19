@@ -275,7 +275,8 @@ suite never calls it.
 ## Extending ZugaMind — write your own scanner
 
 The shipped scanners (HackerNews, Reddit, GitHub issues, AI-labs feeds) are
-illustrative, not exhaustive — see [Limitations](#limitations). Watching your
+illustrative (the USGS earthquake scanner is off unless you set
+`ZUGAMIND_USGS_QUAKES=1`; it then polls `earthquake.usgs.gov` only), not exhaustive — see [Limitations](#limitations). Watching your
 own Slack channel, Jira board, or internal API takes one function and zero
 package changes: no fork, no PR, nothing to touch inside `zugamind/` at all.
 

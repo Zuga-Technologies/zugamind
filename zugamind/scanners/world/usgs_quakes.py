@@ -36,6 +36,9 @@ first reported M6.8 and revised to M7.1 therefore fires once more, as promoted;
 a revision back down fires nothing. First run baselines the whole feed silently
 (scanners.seen_items cold-start rule): the past day's quakes are not news.
 
+OPT-IN: does nothing (no network) unless ZUGAMIND_USGS_QUAKES=1. Host contacted when on:
+earthquake.usgs.gov only.
+
 Stdlib only. Fail-silent: any fetch problem returns [] and keeps the cached
 events, so a transient miss never wipes the known-good set.
 """
@@ -217,8 +220,16 @@ def _trigger(ev: dict, promoted: bool, now: float) -> dict:
     }
 
 
+def _opted_in() -> bool:
+    """Off unless ZUGAMIND_USGS_QUAKES=1. Polling a host the user never asked for is a
+    network call they did not agree to (part E safety bar 4)."""
+    return (os.environ.get("ZUGAMIND_USGS_QUAKES") or "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def scan_usgs_quakes() -> list[dict]:
     """Triggers for earthquakes not yet announced (see module docstring)."""
+    if not _opted_in():
+        return []
     now = time.time()
     state = _load_state()
     events = _events(state, now)
