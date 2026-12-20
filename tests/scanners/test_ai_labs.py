@@ -378,6 +378,16 @@ def test_the_firehose_demotion_does_not_blind_the_feed():
     ) > 0.600
 
 
+def test_a_paper_title_with_a_bare_ship_word_is_not_a_launch():
+    """hm-#1233: "API" in a paper title is a topic, not a shipped API. On the
+    firehose only a versioned model promotes; a curated lab keeps full HIGH."""
+    title = ("AnyTool-Agent: API-Guided Tool Use for Data-Scarce Ecosystems "
+             "via Execution-Grounded Policy Optimization")
+    assert ai_labs._relevance_for(title, "", "hf_papers") == ai_labs._RELEVANCE_FIREHOSE
+    assert _salience(ai_labs._relevance_for(title, "", "hf_papers"), 0.25) < 0.590
+    assert ai_labs._relevance_for(title, "", "anthropic") == ai_labs._RELEVANCE_HIGH
+
+
 def test_the_lab_reaches_relevance_from_the_scan(cache_dir):
     """End-to-end: the demotion is worthless if the call site drops `lab`."""
     _seed([_item(lab="hf_papers", slug="baseline")])

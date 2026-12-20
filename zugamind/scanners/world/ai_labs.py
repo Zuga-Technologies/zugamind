@@ -1214,9 +1214,11 @@ def _relevance_for(title: str, summary: str = "", lab: str = "",
     title only — see the comment above _HIGH_RELEVANCE_RE for why the two
     directions do not get the same evidence.
 
-    HIGH is asked BEFORE the firehose demotion, so a paper feed that does
-    announce a shipped thing still promotes — the demotion prices the quota,
-    it does not blind the feed.
+    On a firehose lab (hf_papers) only a versioned model in the title
+    (_VERSIONED_MODEL_RE) promotes to HIGH; bare ship words (api/sdk/release)
+    are paper topics and price as _RELEVANCE_FIREHOSE (hm-#1233). Curated labs
+    keep the full HIGH rule. The demotion prices the quota, it does not blind
+    the feed.
 
     An unrecognized subject fails OPEN at the operational default, so a
     vocabulary that drifts out of date makes the mind no deafer than it
@@ -1245,10 +1247,14 @@ def _relevance_for(title: str, summary: str = "", lab: str = "",
     # API" woke a paid session on 2026-12-15 (hm-#1247).
     if _link_is_customer_story(link):
         return _RELEVANCE_NON_WORK
+    if lab in _FIREHOSE_LABS:
+        # A paper title says "API"/"SDK"/"release" as a topic, not a shipped
+        # thing (hm-#1233): only a versioned model promotes on the firehose.
+        if _VERSIONED_MODEL_RE.search(title or ''):
+            return _RELEVANCE_HIGH
+        return _RELEVANCE_FIREHOSE
     if _HIGH_RELEVANCE_RE.search(title or ''):
         return _RELEVANCE_HIGH
-    if lab in _FIREHOSE_LABS:
-        return _RELEVANCE_FIREHOSE
     # After HIGH, unlike every other NON-WORK rule -- see _OFF_DOMAIN_CATEGORIES
     # for why a category may not outvote an explicit launch. The two rules below
     # are the same kind: the publisher's own filing, not our vocabulary.
