@@ -162,3 +162,18 @@ def test_hitting_num_predict_is_logged_but_text_still_returned(caplog):
             caplog.at_level(logging.WARNING):
         assert ollama.ollama_query("hi", model="m", max_tokens=5) == "partial"
     assert any("num_predict" in r.message for r in caplog.records)
+
+
+def test_keep_alive_comes_from_config_unless_the_caller_sets_it(monkeypatch):
+    # Dec 21 2026: a 10m hold kept the 7B on BugaPC's graphics card and crashed an
+    # Unreal stills run; the daemon there sets ZUGAMIND_OLLAMA_KEEP_ALIVE short.
+    seen = []
+
+    def capture(req):
+        seen.append(json.loads(req.data)["keep_alive"])
+        return _ok()
+    monkeypatch.setattr(ollama, "OLLAMA_KEEP_ALIVE", "1m")
+    with patch("cognition.models.ollama.urlopen", _scripted([capture])):
+        ollama.ollama_query("hi", model="m")
+        ollama.ollama_query("hi", model="m", keep_alive="0")
+    assert seen == ["1m", "0"]

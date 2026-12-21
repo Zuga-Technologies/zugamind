@@ -83,6 +83,13 @@ LOCAL_MODEL = os.environ.get("ZUGAMIND_LOCAL_MODEL", "qwen2.5:14b-instruct")
 # Bigger windows cost RAM and load time on the local box.
 OLLAMA_MAX_CTX = int(os.environ.get("ZUGAMIND_OLLAMA_MAX_CTX", "16384"))
 
+# How long Ollama keeps the model loaded after a call (Ollama duration string,
+# "0" = unload at once). On BugaPC the 7B held 4.7 GB of the 10 GB graphics card
+# for 10 minutes after every wake call and crashed an Unreal stills run with
+# "Out of video memory" (Dec 21 2026); the daemon's calls are minutes apart, so a
+# long hold rarely saves a reload there. The Mac keeps the old 10m default.
+OLLAMA_KEEP_ALIVE = os.environ.get("ZUGAMIND_OLLAMA_KEEP_ALIVE", "10m")
+
 # --- Timeouts (seconds) -------------------------------------------------------
 
 SENTINEL_TIMEOUT = int(os.environ.get("ZUGAMIND_SENTINEL_TIMEOUT", "90"))

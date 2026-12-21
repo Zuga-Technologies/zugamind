@@ -46,7 +46,13 @@ from typing import Any, Dict, Optional
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from foundation.config import LOCAL_MODEL, OLLAMA_MAX_CTX, OLLAMA_URL, SENTINEL_TIMEOUT
+from foundation.config import (
+    LOCAL_MODEL,
+    OLLAMA_KEEP_ALIVE,
+    OLLAMA_MAX_CTX,
+    OLLAMA_URL,
+    SENTINEL_TIMEOUT,
+)
 
 logger = logging.getLogger("zugamind.models.ollama")
 
@@ -92,7 +98,7 @@ def ollama_query(
     max_tokens: int = 500,
     system: str = "",
     timeout: int = SENTINEL_TIMEOUT,
-    keep_alive: str = "10m",
+    keep_alive: Optional[str] = None,
     retries: int = 3,
 ) -> Optional[str]:
     """Query the local Ollama model. Returns response text or None on error.
@@ -133,7 +139,7 @@ def ollama_query(
             "model": model,
             "messages": messages,
             "stream": False,
-            "keep_alive": keep_alive,
+            "keep_alive": OLLAMA_KEEP_ALIVE if keep_alive is None else keep_alive,
             "options": {"num_predict": max_tokens, "temperature": 0.3, "num_ctx": num_ctx},
         }
     ).encode("utf-8")
