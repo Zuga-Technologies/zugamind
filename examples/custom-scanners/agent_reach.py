@@ -332,6 +332,27 @@ def _added_lines(body: str, previous_keys: list[str]) -> list[str]:
     return out
 
 
+_BLOCK_WARNINGS = ("warning: target url returned error",
+                   "warning: this page maybe requiring captcha")
+
+
+def _is_block_page(body: str) -> bool:
+    """True when Jina handed back a bot check or an error page, not the page.
+
+    Jina answers 200 either way and says so only in its own header, above
+    `Markdown Content:`. Seen on openai.com/news 2026-12-22: a Cloudflare
+    "Just a moment..." 403 was saved as the baseline at 22:00Z, so the real
+    page coming back at 23:05Z read as "+105 new" and bought a wake for
+    stories already reported. Only that header is checked, so an article
+    that quotes one of these phrases is not mistaken for a block."""
+    header = body.split("Markdown Content:", 1)[0]
+    for line in _content_lines(header):
+        low = line.lower()
+        if low.startswith("title: just a moment") or low.startswith(_BLOCK_WARNINGS):
+            return True
+    return False
+
+
 def _fetch_jina(url: str) -> str | None:
     """Any page as markdown via Jina Reader — plain GET, no key, no deps."""
     try:
@@ -533,6 +554,11 @@ def scan_agent_reach() -> list[dict[str, Any]]:
     for url in (watch_urls if run_watch else []):
         body = _fetch_jina(url)
         if body is None:
+            continue
+        if _is_block_page(body):
+            # Same as a failed fetch: keep the last good baseline, so the next
+            # real page is diffed against the real page before it.
+            logger.warning("agent_reach: %s served a bot check or error page, skipped", url)
             continue
         digest = hashlib.sha1(body.encode("utf-8")).hexdigest()[:16]
         line_keys = [_line_key(l) for l in _content_lines(body)][-_WATCH_LINES_MAX:]

@@ -820,3 +820,44 @@ def test_tavily_requests_a_publish_window(monkeypatch):
     monkeypatch.setenv("ZUGAMIND_REACH_SEARCH_TIME_RANGE", "")
     agent_reach._fetch_tavily_results("q")
     assert "time_range" not in captured["body"]
+
+
+# ---------------------------------------------- web_watch: bot-check pages --
+
+def _jina(title: str, content: str, *warnings: str) -> str:
+    head = [f"Title: {title}", "URL Source: https://openai.com/news", *warnings]
+    return "\n\n".join(head) + "\n\nMarkdown Content:\n" + content
+
+
+_BLOCKED = _jina("Just a moment...", "## Incompatible browser extension or network configuration",
+                 "Warning: Target URL returned error 403: Forbidden",
+                 "Warning: This page maybe requiring CAPTCHA, please make sure you are authorized to access this page.")
+_NEWS = "[Skip to main content](https://openai.com/news/#main)\n[Old story](https://openai.com/index/old/)"
+
+
+def test_a_bot_check_never_becomes_the_baseline(monkeypatch, tmp_path):
+    """2026-12-22: real page -> 403 bot check -> same real page fired twice,
+    once for the block page and once for "+105 new"."""
+    clock = _watch_only(monkeypatch, tmp_path)
+    fresh = _NEWS + "\n[New story](https://openai.com/index/new/)"
+    bodies = iter([_BLOCKED, _jina("OpenAI News", _NEWS), _BLOCKED,
+                   _jina("OpenAI News", _NEWS), _BLOCKED, _jina("OpenAI News", fresh)])
+    monkeypatch.setattr(agent_reach, "_fetch_jina", lambda url: next(bodies))
+
+    for _ in range(5):
+        assert agent_reach.scan_agent_reach() == []
+        clock["t"] += 200
+
+    # A story published while the page was blocked is still reported, alone.
+    out = agent_reach.scan_agent_reach()
+    assert len(out) == 1
+    assert "+1 new: [New story]" in out[0]["detail"]
+
+
+def test_block_page_is_judged_by_the_reader_header_only():
+    assert agent_reach._is_block_page(_BLOCKED)
+    assert agent_reach._is_block_page(_jina("x", "y", "Warning: Target URL returned error 503: Unavailable"))
+    assert not agent_reach._is_block_page(_jina("OpenAI News", _NEWS))
+    # A slow-render warning alone can sit on a good page.
+    assert not agent_reach._is_block_page(_jina("OpenAI News", _NEWS, "Warning: This page maybe not yet fully loaded"))
+    assert not agent_reach._is_block_page(_jina("Blog", "Title: Just a moment...\nWarning: Target URL returned error 403"))
