@@ -94,6 +94,9 @@ def test_success_returns_text_and_fills_usage_out(env):
 @pytest.mark.parametrize("model,expect_thinking", [
     ("claude-sonnet-5", {"type": "disabled"}),
     ("claude-opus-5", {"type": "disabled"}),
+    ("claude-sonnet-5-5", {"type": "between_tools"}),
+    ("claude-sonnet-5-6", None),
+    ("claude-opus-5-6", None),
     ("claude-haiku-4-5", None),          # never adaptive when omitted: no param at all
     ("claude-opus-4-8", None),
     ("claude-fable-5", None),            # rejects an explicit disable
@@ -108,6 +111,8 @@ def test_thinking_param_only_where_omitting_means_thinking_on(env, model, expect
     with patch("cognition.models.claude.urlopen", _scripted([capture])):
         claude.query_claude_api("hi", model, system="sys")
     assert seen.get("thinking") == expect_thinking
+    # models that cannot stop thinking get low effort instead
+    assert seen.get("output_config") == ({"effort": "low"} if "-5-6" in model else None)
     assert seen["system"][0]["cache_control"] == {"type": "ephemeral"}
     assert seen["max_tokens"] == 500
 

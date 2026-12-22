@@ -30,6 +30,8 @@ from datetime import datetime, timezone
 # (5-minute) or 2 x input (1-hour), read from the usage block's split.
 # Source: Anthropic API price table as of 2026-11 (claude-api skill cache).
 PRICES = {
+    "claude-opus-5-6": (4.00, 20.00, 0.20),
+    "claude-sonnet-5-6": (2.00, 10.00, 0.10),
     "claude-opus-5-5": (4.00, 20.00, 0.20),
     "claude-sonnet-5-5": (2.00, 10.00, 0.10),
     "claude-sonnet-5": (2.00, 10.00, 0.20),

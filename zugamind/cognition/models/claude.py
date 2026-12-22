@@ -62,6 +62,11 @@ _MAX_BACKOFF_SEC = 30.0
 # explicit disable for short judgment calls; every other model runs without
 # thinking when the parameter is absent, and Fable/Mythos reject a disable.
 _ADAPTIVE_WHEN_OMITTED = ("claude-sonnet-5", "claude-opus-5")
+# Sonnet 5.5 spells "off" this way instead of "disabled".
+_BETWEEN_TOOLS = ("claude-sonnet-5-5",)
+# Thinking cannot be turned off here (Sonnet 5.6 answers a disable with a 400),
+# so `thinking` is omitted and low effort keeps short calls short.
+_ALWAYS_THINKS = ("claude-sonnet-5-6", "claude-opus-5-6")
 
 # USD per million tokens (input, output), Anthropic first-party rates cached
 # 2026-06-24. Cache reads bill at 0.1x input, cache writes at 1.25x. Matched
@@ -73,6 +78,8 @@ _PRICES_PER_MTOK: Dict[str, Tuple[float, float]] = {
     "claude-mythos-5-2": (8.0, 40.0),
     "claude-fable-5": (10.0, 50.0),
     "claude-mythos-5": (10.0, 50.0),
+    "claude-opus-5-6": (4.0, 20.0),
+    "claude-opus-5-5": (4.0, 20.0),
     "claude-opus-5": (5.0, 25.0),
     "claude-opus-4-8": (5.0, 25.0),
     "claude-opus-4-7": (5.0, 25.0),
@@ -124,6 +131,10 @@ def estimate_cost_usd(model: str, usage: Dict[str, Any]) -> Optional[float]:
 
 
 def _thinking_param(model: str) -> Optional[Dict[str, str]]:
+    if model.startswith(_ALWAYS_THINKS):
+        return None
+    if model.startswith(_BETWEEN_TOOLS):
+        return {"type": "between_tools"}
     if model.startswith(_ADAPTIVE_WHEN_OMITTED):
         return {"type": "disabled"}
     return None
@@ -182,6 +193,8 @@ def query_claude_api(
         thinking = _thinking_param(model)
         if thinking is not None:
             body["thinking"] = thinking
+        if model.startswith(_ALWAYS_THINKS):
+            body["output_config"] = {"effort": "low"}
         if system.strip():
             body["system"] = [
                 {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}
