@@ -1066,8 +1066,8 @@ _SCI_DOMAIN_RE = re.compile(
 #                          the announcement. On an open aggregator it proves
 #                          nothing: anyone may write about GPT-6.
 #
-# ai_labs reads curated lab feeds, so it keeps the union and its behaviour is
-# unchanged. hackernews.py imports the EVENT half only -- see the measurement
+# ai_labs keeps the union on curated lab feeds. On a firehose lab (hf_papers)
+# only _VERSIONED_MODEL_RE promotes (hm-#1233). hackernews.py imports the EVENT half only -- see the measurement
 # in its _is_vendor_ship block.
 _SHIP_EVENT_RE = re.compile(
     r"\bintroducing\b|\bannouncing\b|\bpreviewing\b|\blaunching\b"

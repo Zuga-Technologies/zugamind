@@ -674,3 +674,33 @@ def test_every_feed_down_stays_cold_instead_of_baselining_empty(cache_dir):
 
     _seed([_item(slug=str(i), published=time.time()) for i in range(4)])
     assert ai_labs.scan_ai_labs() == []  # cold start happens now, silently
+
+
+# hm-#1233: bare ship words (API/SDK/release/pricing) are ordinary paper
+# vocabulary on a firehose feed; only a named model version promotes there.
+def test_firehose_paper_with_api_in_title_prices_below_high():
+    title = ("AnyTool-Agent: API-Guided Tool Use for Data-Scarce Ecosystems "
+             "via Execution-Grounded Policy Optimization")
+    got = ai_labs._relevance_for(title, "", lab="hf_papers")
+    assert got == ai_labs._RELEVANCE_FIREHOSE
+    assert got < 0.5
+
+
+@pytest.mark.parametrize("title", [
+    "An SDK for Reproducible Agent Evaluation",
+    "Pricing Strategies in LLM Marketplaces",
+    "We Release a Benchmark for Tool Use",
+])
+def test_firehose_paper_bare_ship_words_do_not_promote(title):
+    got = ai_labs._relevance_for(title, "", lab="hf_papers")
+    assert got == ai_labs._RELEVANCE_FIREHOSE
+
+
+def test_firehose_paper_naming_a_versioned_model_still_promotes():
+    got = ai_labs._relevance_for("GPT-6 Technical Report", "", lab="hf_papers")
+    assert got == ai_labs._RELEVANCE_HIGH
+
+
+def test_curated_feed_keeps_api_as_high():
+    got = ai_labs._relevance_for("Introducing the new Batch API", "", lab="openai")
+    assert got == ai_labs._RELEVANCE_HIGH
