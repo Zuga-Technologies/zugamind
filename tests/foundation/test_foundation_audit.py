@@ -232,3 +232,10 @@ def test_an_unruled_category_is_still_preserved_as_unknown():
     """The carrier law: never guess a category, never drop the detail."""
     assert normalize("bogus: detail").startswith("unknown: ")
     assert normalize(None) is None
+
+
+@pytest.mark.parametrize("spaces", [1, 2, 20])
+def test_truncate_title_ignores_leading_spaces(spaces):
+    """hm-#1321: this returned only the ellipsis."""
+    assert truncate_title(" " * spaces + "a" * 100, 10) == "a" * 9 + "\u2026"
+    assert truncate_title(" " * spaces + "a" * 10, 10) == "a" * 10

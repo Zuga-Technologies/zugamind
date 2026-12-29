@@ -37,6 +37,11 @@ def truncate_title(text: str, limit: int = 70) -> str:
         return ""
     if len(text) <= limit:
         return text
+    # Leading spaces would make the cut below land in front of the first word
+    # and leave a bare ellipsis (hm-#1321).
+    text = text.lstrip()
+    if len(text) <= limit:
+        return text
     if limit == 1:
         return "…"
     head = text[:limit - 1]          # leave room for the ellipsis
