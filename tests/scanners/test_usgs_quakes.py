@@ -29,12 +29,13 @@ def cache(tmp_path, monkeypatch):
     monkeypatch.setenv("ZUGAMIND_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("ZUGAMIND_USGS_QUAKES", "1")
     monkeypatch.delenv("ZUGAMIND_QUAKE_PROMOTE_MAG", raising=False)
+    monkeypatch.delenv("ZUGAMIND_QUAKE_PLACES", raising=False)
     monkeypatch.setattr(uq.time, "time", lambda: NOW)
     return tmp_path / "scanner_cache"
 
 
 def _feature(eid, mag=5.0, place="10 km S of Somewhere", age_h=1.0, alert=None,
-             etype="earthquake"):
+             etype="earthquake", at=(36.8, -76.3)):  # Norfolk, US East Coast
     return {
         "id": eid,
         "properties": {
@@ -42,7 +43,7 @@ def _feature(eid, mag=5.0, place="10 km S of Somewhere", age_h=1.0, alert=None,
             "time": int((NOW - age_h * 3600) * 1000), "tsunami": 0,
             "url": f"https://earthquake.usgs.invalid/{eid}",
         },
-        "geometry": {"coordinates": [139.7, 35.6, 10.0]},
+        "geometry": {"coordinates": [at[1], at[0], 10.0]},
     }
 
 
@@ -100,6 +101,58 @@ def test_big_quake_is_promoted_and_clears_every_floor(cache, monkeypatch):
     (t,) = _sweep(monkeypatch, NOW + 600)
     assert t["promoted"] is True and t["relevance"] == pytest.approx(0.9)
     assert _bid(t) > WAKE_BAR_MAX
+
+
+KURIL = (43.9, 147.8)
+
+
+def test_big_quake_far_from_every_place_stays_under_the_wake_bar(cache, monkeypatch):
+    """Dec 18 2026: M7.2 off Shikotan woke a paid session with nothing to act on."""
+    calls = _serve(monkeypatch, [_feature("old")])
+    uq.scan_usgs_quakes()
+    calls["features"] = [_feature("old"), _feature("far", mag=7.2, alert="green", at=KURIL)]
+    (t,) = _sweep(monkeypatch, NOW + 600)
+    assert t["promoted"] is False and _bid(t) < WAKE_BAR_MIN
+    # USGS later finds heavy damage: that wakes, wherever it is.
+    calls["features"] = [_feature("old"), _feature("far", mag=7.2, alert="red", at=KURIL)]
+    (t,) = _sweep(monkeypatch, NOW + 1200)
+    assert t["promoted"] is True
+
+
+def test_places_can_be_set_and_a_typo_falls_back(cache, monkeypatch):
+    far = {"id": "far", "mag": 7.2, "lat": KURIL[0], "lon": KURIL[1], "time": NOW, "alert": None}
+    monkeypatch.setenv("ZUGAMIND_QUAKE_PLACES", "35.6,139.7,2000; 0,0,10")
+    assert uq._is_promoted(far) is True
+    for bad in ("tokyo", "35.6,139.7", "95,0,10", ";", "nan,nan,nan"):
+        monkeypatch.setenv("ZUGAMIND_QUAKE_PLACES", bad)
+        assert uq._places() == uq._DEFAULT_PLACES, bad
+    assert uq._is_promoted(far) is False
+    assert uq._is_promoted({**far, "lat": None, "lon": None}) is False
+
+
+def test_the_aftershock_of_a_quake_that_woke_does_not_wake_again(cache, monkeypatch):
+    calls = _serve(monkeypatch, [_feature("old")])
+    uq.scan_usgs_quakes()
+    main = _feature("main", mag=7.2, age_h=1.0)
+    calls["features"] = [_feature("old"), main]
+    (t,) = _sweep(monkeypatch, NOW + 600)
+    assert t["promoted"] is True
+    near = _feature("after", mag=7.1, age_h=0.8, at=(37.6, -75.9))
+    far = _feature("other", mag=7.1, age_h=0.8, at=(43.0, -70.0))  # ~870 km off: its own event
+    calls["features"] = [_feature("old"), main, near, far]
+    out = {t["id"]: t["promoted"] for t in _sweep(monkeypatch, NOW + 1200)}
+    assert out == {"after": False, "other": True}
+    # Hours later the same feed must not turn the aftershock into a wake.
+    assert _sweep(monkeypatch, NOW + 8 * 3600) == []
+
+
+def test_quake_and_aftershock_in_one_sweep_wake_once(cache, monkeypatch):
+    calls = _serve(monkeypatch, [_feature("old")])
+    uq.scan_usgs_quakes()
+    calls["features"] = [_feature("old"), _feature("after", mag=7.0, age_h=0.5),
+                         _feature("main", mag=7.4, age_h=0.7)]
+    out = {t["id"]: t["promoted"] for t in _sweep(monkeypatch, NOW + 600)}
+    assert out == {"main": True, "after": False}
 
 
 def test_pager_orange_promotes_below_the_magnitude_line(cache, monkeypatch):

@@ -21,9 +21,15 @@ floor drift cannot flip one into the other:
     AMBIENT   relevance 0.25, urgency <= 0.3   ->  bid <= 0.41   never wakes
     PROMOTED  relevance 0.90, urgency <= 0.6   ->  bid ~0.73     wakes
 
-PROMOTED is a rule in code, not a mood: magnitude >= ZUGAMIND_QUAKE_PROMOTE_MAG
-(default 7.0, roughly a dozen a year worldwide) or a USGS PAGER alert of orange
-or red (estimated casualties/damage -- this can fire below the magnitude line).
+PROMOTED is a rule in code, not a mood: a USGS PAGER alert of orange or red
+(estimated casualties/damage, anywhere in the world), or magnitude >=
+ZUGAMIND_QUAKE_PROMOTE_MAG (default 7.0) CLOSE TO A PLACE THAT MATTERS TO YOU:
+ZUGAMIND_QUAKE_PLACES, "lat,lon,km; lat,lon,km". The default is the two US coasts,
+where most US cloud regions sit. A big quake far from all of them stays ambient:
+two in the Kuril Islands woke two paid sessions nine minutes apart on Dec 18 2026
+and neither had anything to act on. For the same reason a big quake within 6 hours
+and 300 km of one that already woke a session is its aftershock, and stays ambient
+unless PAGER says otherwise.
 
 URGENCY IS CAPPED BELOW 0.9, ALWAYS. A trigger with urgency >= 0.9 skips the
 bid and goes straight to the alarm lane (WorldSignals docstring). A quake is
@@ -46,6 +52,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import time
 from pathlib import Path
@@ -67,6 +74,11 @@ _RELEVANCE_AMBIENT = 0.25
 _RELEVANCE_PROMOTED = 0.9
 _DEFAULT_PROMOTE_MAG = 7.0
 _PROMOTE_ALERTS = ("orange", "red")  # USGS PAGER: estimated damage / casualties
+# (lat, lon, km): Northern Virginia and the San Francisco Bay, each reaching along its coast.
+_DEFAULT_PLACES = ((38.9, -77.5, 1500.0), (37.5, -122.2, 1500.0))
+_AFTERSHOCK_SEC = 6 * 3600
+_AFTERSHOCK_KM = 300.0
+_WOKE_KEEP_SEC = 3 * 86400  # the feed holds one day; three is plenty
 
 _FRESH_HOURS = 12
 # (fresh, stale). Promoted tops out at 0.6 and ambient at 0.3: the alarm lane
@@ -103,6 +115,38 @@ def _promote_mag() -> float:
         logger.warning("usgs_quakes: ZUGAMIND_QUAKE_PROMOTE_MAG=%r is not a "
                        "number -- using %s", raw, _DEFAULT_PROMOTE_MAG)
         return _DEFAULT_PROMOTE_MAG
+
+
+def _places() -> tuple:
+    """The places from ZUGAMIND_QUAKE_PLACES; the default when unset or unreadable."""
+    raw = (os.environ.get("ZUGAMIND_QUAKE_PLACES") or "").strip()
+    if not raw:
+        return _DEFAULT_PLACES
+    try:
+        out = []
+        for part in filter(str.strip, raw.split(";")):
+            lat, lon, km = (float(x) for x in part.split(","))
+            if not (abs(lat) <= 90 and abs(lon) <= 180 and 0 < km < 20100):
+                raise ValueError(part)
+            out.append((lat, lon, km))
+        if out:
+            return tuple(out)
+    except ValueError:
+        pass
+    logger.warning("usgs_quakes: ZUGAMIND_QUAKE_PLACES is not \"lat,lon,km; ...\" -- "
+                   "using the default places")
+    return _DEFAULT_PLACES
+
+
+def _km(lat1, lon1, lat2, lon2) -> float:
+    """Great-circle distance. Infinite when a coordinate is missing."""
+    try:
+        a1, o1, a2, o2 = (math.radians(float(x)) for x in (lat1, lon1, lat2, lon2))
+    except (TypeError, ValueError):
+        return math.inf
+    h = (math.sin((a2 - a1) / 2) ** 2
+         + math.cos(a1) * math.cos(a2) * math.sin((o2 - o1) / 2) ** 2)
+    return 12742.0 * math.asin(math.sqrt(min(1.0, h)))
 
 
 def _load_state() -> dict:
@@ -188,8 +232,19 @@ def _events(state: dict, now: float) -> list[dict]:
     return [e for e in state.get("events", []) if isinstance(e, dict) and e.get("id")]
 
 
-def _is_promoted(ev: dict) -> bool:
-    return ev["mag"] >= _promote_mag() or ev.get("alert") in _PROMOTE_ALERTS
+def _is_promoted(ev: dict, woke: list | None = None) -> bool:
+    """`woke`: the quakes that already woke a session (id, time, lat, lon). Compared by
+    the quakes' own times, so the answer for one quake does not change as time passes."""
+    if ev.get("alert") in _PROMOTE_ALERTS:
+        return True
+    if ev["mag"] < _promote_mag():
+        return False
+    if not any(_km(ev["lat"], ev["lon"], lat, lon) <= km for lat, lon, km in _places()):
+        return False
+    return not any(w["id"] != ev["id"]
+                   and abs(ev["time"] - w["time"]) <= _AFTERSHOCK_SEC
+                   and _km(ev["lat"], ev["lon"], w["lat"], w["lon"]) <= _AFTERSHOCK_KM
+                   for w in woke or [])
 
 
 def _urgency(promoted: bool, event_time: float, now: float) -> float:
@@ -248,8 +303,13 @@ def scan_usgs_quakes() -> list[dict]:
         return []
 
     fresh: list[tuple[dict, bool]] = []
-    for ev in events:
-        promoted = _is_promoted(ev)
+    woke = [w for w in state.get("woke") or [] if isinstance(w, dict)
+            and {"id", "time", "lat", "lon"} <= w.keys() and now - w["time"] < _WOKE_KEEP_SEC]
+    # Oldest first: of a big quake and its aftershock in one sweep, the first one wakes.
+    for ev in sorted(events, key=lambda e: e["time"]):
+        promoted = _is_promoted(ev, woke)
+        if promoted and all(w["id"] != ev["id"] for w in woke):
+            woke.append({k: ev[k] for k in ("id", "time", "lat", "lon")})
         key = ev["id"] + "!" if promoted else ev["id"]
         if key not in seen and not (not promoted and ev["id"] + "!" in seen):
             fresh.append((ev, promoted))
@@ -266,6 +326,9 @@ def scan_usgs_quakes() -> list[dict]:
         triggers.append(_trigger(ev, promoted, now))
 
     if triggers:
+        if any(t["promoted"] for t in triggers):
+            state["woke"] = woke
+            _save_state(state)
         protect = {e["id"] for e in events} | {e["id"] + "!" for e in events}
         write_seen(_seen_path(), seen, _SEEN_MAX, protect=protect)
     return triggers
